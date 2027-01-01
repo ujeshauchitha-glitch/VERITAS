@@ -29,14 +29,17 @@ from veritas.feedsim import FPS, SR, VERIFIED_FACTS, generate_feed
 from veritas.fusion import Fusion
 from veritas.realfeed import RealFeed
 from veritas.realmedia import CannotScan, RealDetector
+from veritas.realvoice import MAX_SECONDS, VoiceDetector
+from veritas.realvoice import SR as VOICE_SR
 from veritas.security import audit_key, load_verified_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATE = dict(cases={}, order=[], watcher=None, feedback=[], agent=None, reviewed={}, rev=0, scanner=None, real=None,
+STATE = dict(cases={}, order=[], watcher=None, feedback=[], agent=None, reviewed={}, rev=0, scanner=None, voice=None, real=None,
              start=None, phase="ready", feed=0, items=[], has_real=False)          # phase: ready, running, preparing
 TOKEN = secrets.token_urlsafe(24)          # per-run token: only the page we served can post reviewer decisions
 ID_RE = re.compile(r"^[a-z]{2}\d+-\d{4}$")
 MAX_SCAN = 40 * 2**20                       # largest picture a person can open on the page
+MAX_VOICE = MAX_SECONDS * VOICE_SR * 2      # longest recording, as 16-bit samples
 RUN_ID = secrets.token_hex(6)               # lets an open page notice that the demo was restarted
 REAL_RE = re.compile(r"^/media/(rm\d+-\d{4})\.(file|thumb\.png|\d{1,2})$")
 MEDIA_RE = re.compile(r"^/media/([a-z]{2}\d+-\d{4})\.(png|thumb\.png|frames\.png|sound\.png|wav)$")
@@ -269,7 +272,8 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(HERE, "veritas", path[1:]), "rb") as fh:
                 return self._send(200, fh.read(), STATIC[path])
         if path == "/api/scan":
-            return self._send(200, {"ready": not STATE["scanner"].why, "why": STATE["scanner"].why})
+            s, v = STATE["scanner"], STATE["voice"]
+            return self._send(200, {"ready": not s.why, "why": s.why, "voice": {"ready": not v.why, "why": v.why}})
         if path == "/api/posts":
             return self._send(200, posts_json())
         if path == "/api/state":
@@ -309,19 +313,22 @@ class Handler(BaseHTTPRequestHandler):
         except ConnectionError:                      # the browser stopped loading the video
             pass
 
-    def _scan(self, frame):
-        """Judge one picture the person opened on the page. It is read into memory, measured and forgotten."""
+    def _scan(self, kind):
+        """Judge one picture or recording the person opened on the page. It is read into memory, measured and forgotten."""
+        voice = kind == "audio"
         if not secrets.compare_digest(self.headers.get("X-Veritas-Token", ""), TOKEN):
             return self._send(403, {"error": "VERITAS was restarted. Reload the page and try again."})
         if self.headers.get("Content-Type", "") != "application/octet-stream":
-            return self._send(415, {"error": "Send the picture as raw bytes."})
+            return self._send(415, {"error": "Send the file as raw bytes."})
         n = self.headers.get("Content-Length", "")
         if not n.isdecimal() or int(n) == 0:
             return self._send(400, {"error": "This file is empty."})
-        if int(n) > MAX_SCAN:
-            return self._send(413, {"error": "This picture is too big. Use one under 40 MB."})
+        if int(n) > (MAX_VOICE if voice else MAX_SCAN):
+            return self._send(413, {"error": "This recording is too long. Use one under 5 minutes." if voice else
+                                    "This picture is too big. Use one under 40 MB."})
         try:
-            return self._send(200, STATE["scanner"].scan(self.rfile.read(int(n)), frame))
+            raw = self.rfile.read(int(n))
+            return self._send(200, STATE["voice"].scan(raw) if voice else STATE["scanner"].scan(raw, kind == "frame"))
         except CannotScan as e:
             return self._send(422, {"error": str(e)})
 
@@ -332,8 +339,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._send(403, {"error": "bad host"})
         path = urlparse(self.path).path
-        if path in ("/api/scan", "/api/scan/frame"):
-            return self._scan(path.endswith("frame"))
+        if path in ("/api/scan", "/api/scan/frame", "/api/scan/audio"):
+            return self._scan(path.rsplit("/", 1)[1])
         if path in ("/api/start", "/api/start/real"):
             if not secrets.compare_digest(self.headers.get("X-Veritas-Token", ""), TOKEN):
                 return self._send(403, {"error": "VERITAS was restarted. Reload the page and try again."})
@@ -371,6 +378,14 @@ class Handler(BaseHTTPRequestHandler):
 START = threading.Lock()
 
 
+def warm_voice():
+    try:
+        STATE["voice"].warm()
+        print("The voice model is ready.")
+    except CannotScan:
+        pass                                    # already explained in this window, and the page will say so too
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=None, help="feed seed (default: random, i.e. a fresh feed)")
@@ -382,9 +397,11 @@ def main():
     ap.add_argument("--real-model", help="folder with veritas_real.pt and results.json, for scanning your own files")
     ap.add_argument("--real-feed", help="folder of real and AI-made media with credits.json: adds a second Run button for them")
     ap.add_argument("--gap", type=float, default=2.5, help="seconds between posts in the real-media feed")
+    ap.add_argument("--voice-model", help="folder with the AASIST4 voice model, for scanning your own recordings")
     a = ap.parse_args()
-    STATE["scanner"] = RealDetector(a.real_model)
+    STATE["scanner"], STATE["voice"] = RealDetector(a.real_model), VoiceDetector(a.voice_model)
     print("Scanning your own files: " + (STATE["scanner"].why or "ready"))
+    print("Scanning your own recordings: " + (STATE["voice"].why or "ready in about a minute"))
     if a.real_feed:
         STATE["has_real"] = not STATE["scanner"].why and os.path.isfile(os.path.join(a.real_feed, "credits.json"))
         print("Real photos and videos: " + ("ready" if STATE["has_real"] else "not available, check the folder and the real-photo model"))
@@ -454,6 +471,8 @@ def main():
     prepare(a.seed if a.seed is not None else random.randint(1000, 9999))
     srv = Server(("127.0.0.1", a.port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if not STATE["voice"].why:
+        threading.Thread(target=warm_voice, daemon=True).start()
     print(f"Dashboard: http://localhost:{a.port}   Press Run simulated feed to begin.   (Ctrl+C to stop)", flush=True)
     if a.autostart:
         start()

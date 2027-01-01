@@ -31,7 +31,31 @@ This uses a separate model trained on real photos (`../real_photo_kit`), because
 - **People:** not reliable. The model was not trained on genuine photos of people, so do not rely on it for portraits.
 - The [exam results in the kit](../real_photo_kit/results/README.md) measure the model alone. The scanner adds cautious rules on top (close-ups must agree, screenshots are held back), so those numbers do not apply to it.
 - **Videos:** up to 16 moments are judged as pictures. Movement and sound are not checked. Of 11 AI videos it flagged 6, was unsure about 1 and missed 4. None of 8 genuine videos was flagged.
-- **Voices:** not supported yet, and the page says so.
+- **Voices:** optional, with one more download. See below.
+
+### Voice recordings
+
+This uses [AASIST4](https://huggingface.co/lab260/AASIST4) by lab260, a ready-made model with 581 million parameters. VERITAS did not train it. Its licence is CC BY-NC 4.0, so it is for non-commercial use only. Without it, the page says it cannot judge voices yet and everything else works as before.
+
+1. Install the packages: `py -m pip install torch torchaudio transformers huggingface_hub safetensors`
+2. Download the model (2.3 GB) to a folder **outside** this repository: `hf download lab260/AASIST4 --revision 6384969251dd481728f815aff38bc26b76b4a545 --local-dir C:\path\to\aasist4`
+3. Start VERITAS with it: `py run_demo.py --voice-model C:\path\to\aasist4`
+
+Your browser opens the recording (MP3, M4A, WAV, OGG or a WhatsApp voice note, up to 5 minutes). It is judged in overlapping 4-second sections, and pressing a bar plays from there. The model's folder contains code, so VERITAS only runs the exact version that was read and checked. `py tests/voice_scan.py` tests everything around the model without downloading it.
+
+**First results.** 57 recordings: 23 AI clips from four free tools (Kokoro, MeloTTS, Supertonic, VibeVoice; 22 in English, 1 in Hindi), 7 original ElevenLabs files, 7 ElevenLabs clips recorded again with a phone, and 20 recordings of 5 real people.
+
+| Sound quality | Four free tools, 23 clips: looks AI / not sure / missed | ElevenLabs, 7 original files | Real people called AI |
+|---|---|---|---|
+| As recorded | 23 / 0 / 0 | 1 / 5 / 1 | 0 of 20 |
+| Phone call | 22 / 1 / 0 | 0 / 3 / 4 | 0 of 20 |
+| Squeezed like a voice note | 20 / 3 / 0 | 0 / 6 / 1 | 0 of 20 |
+
+- **This is a small test.** With 20 real recordings, the true rate of false alarms could be anywhere from 0 to 16%, and they come from only 5 people. The "Not sure" range was chosen on the free-tool clips and the first 5 real recordings. The ElevenLabs clips and the other 15 real recordings came later.
+- **ElevenLabs voices often get past it.** With the model's own cut-off and no "Not sure" range, it catches 5 of the 7 original files, and none of them at phone-call quality.
+- **It missed all 7 ElevenLabs clips that were recorded again with a phone,** probably from a speaker. They are not in the table. The model's authors say it is not made for that.
+- **Not tested:** OpenAI and other paid voices. The model's authors report 9 to 14% errors on such voices in one English test. Tamil and other Indian languages were not tested, apart from the one Hindi clip.
+- **Do not rely on it for** singing, music, a voice played through a speaker, or a recording where only part is fake. If only some sections look like AI, the page says "Not sure" and points to them.
 
 ## How it works
 
