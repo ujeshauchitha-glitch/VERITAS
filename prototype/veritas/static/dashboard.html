@@ -320,7 +320,7 @@ function drawCase(d) {
 /* a post from the real-media feed: a genuine or AI-made file in a made-up post, judged by the real-photo model */
 function drawReal(d) {
   const r = d.result, c = d.credit, order = shown().map(x => x.p.id), i = order.indexOf(d.id), video = d.media === "video", ai = c.truth === "ai";
-  const lead = { ai: video ? `${r.ai} of the ${r.judged} moments checked look like AI.` : r.says ? "The file itself says it was made with AI." : "It has the fine patterns that AI tools leave behind.",
+  const lead = { ai: video ? `${r.ai} of the ${r.judged} moments checked look like AI.` : r.mark ? "Google’s Gemini star is visible in the corner." : r.says ? "The file itself says it was made with AI." : "It has the fine patterns that AI tools leave behind.",
     part: `${r.ai} of the ${r.judged} moments checked look like AI. They are marked red under the video.`,
     unsure: r.graphic ? "It has large plain areas, like a screenshot or a graphic, and the signs of AI are not strong enough to be sure." : video ? "Some moments look slightly unusual, but not enough to say it is AI." : "It has faint signs of AI, but some genuine photos do too.",
     real: video ? `None of the ${r.judged} moments checked look like AI.` : "It looks like a photo a camera took.", none: esc(r.notes[0] || "This file could not be judged.") }[r.level];
@@ -403,8 +403,8 @@ async function drawScan() {
     if (kind === "image") {
       if (f.size > 40 * 2 ** 20) throw Error("This photo is too big. Use one under 40 MB.");
       tell("Comparing it with what cameras and AI tools leave behind");
-      const d = await judge(f, "/api/scan"), says = d.notes.some(n => n.ai), lv = says ? "ai" : d.level, fill = .5 + .5 * Math.tanh((d.score - d.limits[1]) / 6), share = says ? 1 : Math.max(.02, Math.min(1, fill));
-      show({ ai: head(share, "flag", says ? "Made with AI" : "Looks AI-made", says ? d.level === "ai" ? "The file itself says so, and the photo has the patterns AI tools leave behind." : "The file itself says so, although the picture alone did not give it away. Anyone can edit this information." : "It has the fine patterns that AI tools leave behind."),
+      const d = await judge(f, "/api/scan"), says = d.notes.some(n => n.ai), pattern = d.score > d.limits[1] && !d.graphic && !d.doubt, lv = says ? "ai" : d.level, fill = .5 + .5 * Math.tanh((d.score - d.limits[1]) / 6), share = says ? 1 : Math.max(.02, Math.min(1, fill));
+      show({ ai: head(share, "flag", says ? "Made with AI" : "Looks AI-made", d.mark ? "Google’s Gemini star is visible in the corner. Google adds it to pictures its AI makes or edits." : says ? pattern ? "The file itself says so, and the photo has the patterns AI tools leave behind." : "The file itself says so, although the picture alone did not give it away. Anyone can edit this information." : "It has the fine patterns that AI tools leave behind."),
              unsure: head(share, "review", "Not sure", d.graphic ? "This looks like a screenshot or a graphic, and VERITAS can only judge photos reliably. If it shows a photo, check the original instead." : d.doubt ? "As a whole it looks a little like AI, but close up it looks more like a genuine photo. Blurred backgrounds can cause this." : "It has faint signs of AI, but some genuine photos do too. Look for the original source before you share it."),
              real: head(share, "clear", "No sign of AI", "It looks like a photo a camera took. This does not prove the story told about it is true.") }[lv]
         + `<h2>What the file says</h2><ul class="why">${d.notes.map(n => `<li><span>${esc(n.text)}</span></li>`).join("")}</ul>`

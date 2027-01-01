@@ -13,6 +13,7 @@ py -3.14 verify_audit.py results/audit_log_<seed>.jsonl   # proves the decision 
 py -3.14 tests/run_scenarios.py   # 1,300 scenario tests with exact expected outcomes
 py -3.14 tests/check_search.py    # the fast searches give the same answers as comparing with everything
 py -3.14 tests/news_feed.py       # the front page's news feed: its data, pictures, routes and queue (the queue part needs Node)
+py -3.14 tests/check_mark.py      # finds Gemini's star when it is there, and only then
 py -3.14 tests/edge_cases.py      # 39 families of hard cases (debunks, partial fakes, new generators, odd files)
 ```
 
@@ -29,6 +30,7 @@ Press **Check a file** on the page, or drop or paste a file. Everything stays on
 This uses a separate model trained on real photos (`../real_photo_kit`), because the agent's own detectors only know the simulated feed. It needs PyTorch (`py -m pip install torch`) and the two files `veritas_real.pt` and `results.json` in `real_photo_kit/results`, or another folder given with `--real-model`. Without them the rest of VERITAS works as before. The model was trained partly on non-commercial data, so treat it as non-commercial.
 
 - **Pictures:** on 108 openly licensed files from Wikimedia Commons, it flagged 41 of 48 AI pictures and said "Not sure" about the other 7. It flagged none of 60 genuine photos, but said "Not sure" about 25. This is a small check, not an accuracy figure: some of the AI pictures had been used while adjusting the scanner's rules, and 13 unsuitable files (screenshots, logos, pictures that may show real people) were left out by hand.
+- **Gemini's star:** it looks for the see-through star Google puts in the bottom right corner (`veritas/aimark.py`), because shared copies lose the label inside the file. A label or a star makes the verdict "Made with AI". Stars added by us to 30 shared AI pictures raised the number called AI from 16 to 21; faint stars on busy backgrounds are often missed. A clear match never appeared on 1,061 genuine photos and 88 screenshots, which were also used to set the limits. Only one real Gemini picture was tested. Google also stars real photos edited with Gemini, and anyone can paste a star.
 - **People:** not reliable. The model was not trained on genuine photos of people, so do not rely on it for portraits.
 - The [exam results in the kit](../real_photo_kit/results/README.md) measure the model alone. The scanner adds cautious rules on top (close-ups must agree, screenshots are held back), so those numbers do not apply to it.
 - **Videos:** up to 16 moments are judged as pictures. Movement and sound are not checked. Of 11 AI videos it flagged 6, was unsure about 1 and missed 4. None of 8 genuine videos was flagged.

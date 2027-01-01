@@ -16,6 +16,8 @@ import time
 import numpy as np
 from PIL import Image, ImageStat
 
+from .aimark import has_mark
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.normpath(os.path.join(HERE, "..", "..", "real_photo_kit"))
 Image.init()
@@ -100,6 +102,10 @@ class RealDetector:
         did("file", ai=any(n["ai"] for n in notes))
         s, (low, high) = self.score(im), self.limits(frame)
         did("whole", score=round(s, 2))
+        mark = not frame and has_mark(im, s > low)
+        if mark:
+            notes.append(dict(text="Google's Gemini star is in the bottom right corner, so Google's AI made or edited it.", ai=True))
+        did("mark", found=mark)
         level = "ai" if s > high else "unsure" if s > low else "real"
         # The model learned from photos and calls over half of screenshots AI. So a picture with large plain areas is only
         # called AI on stronger evidence: a clear score and little text, or a very high score. Otherwise say "not sure".
@@ -112,7 +118,9 @@ class RealDetector:
         did("close", score=None if close is None else round(close, 2), found=doubt)
         if graphic or doubt:
             level = "unsure"
-        out = dict(score=round(s, 2), level=level, graphic=graphic, doubt=doubt, limits=[round(low, 2), round(high, 2)], width=size[0], height=size[1])
+        if any(n["ai"] for n in notes):                # a maker's label or visible mark outweighs a doubtful look
+            level = "ai"
+        out = dict(score=round(s, 2), level=level, mark=mark, graphic=graphic, doubt=doubt, limits=[round(low, 2), round(high, 2)], width=size[0], height=size[1])
         return out if frame else dict(out, notes=notes, steps=steps)
 
 

@@ -81,7 +81,7 @@ class RealFeed(threading.Thread):
                 says = any(n["ai"] for n in d["notes"])
                 level, near = ("ai" if says else d["level"]), (d["score"] - d["limits"][1]) / 6
                 share = 1.0 if says else min(1.0, max(0.02, 0.5 + 0.5 * near / (1 + abs(near))))
-                out = dict(level=level, share=share, says=says, score=d["score"], limit=d["limits"][1], graphic=d["graphic"], doubt=d["doubt"], steps=d["steps"], notes=[n["text"] for n in d["notes"]])
+                out = dict(level=level, share=share, says=says, mark=d["mark"], score=d["score"], limit=d["limits"][1], graphic=d["graphic"], doubt=d["doubt"], steps=d["steps"], notes=[n["text"] for n in d["notes"]])
             else:
                 for f in self.frames(p):
                     with open(f, "rb") as fh:
