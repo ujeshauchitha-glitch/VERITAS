@@ -64,7 +64,7 @@ py -3.14 evaluate.py
 py -3.14 run_demo.py
 ```
 
-Then open <http://localhost:8765> and press **Run simulated feed**. It replays 150 supplied news records, 34 of them fictional and written by AI, and checks that each one's source link and image credit add up. This part is a labelled demo, not AI detection. To watch the agent judge posts it has never seen, press **See the AI detector at work**, then open any post for its evidence.
+Then open <http://localhost:8765> and press **Run simulated feed**, the big button. The agent judges made-up posts it has never seen; open any post for its evidence. **Replay news stories** is separate: it replays 150 supplied news records, 34 of them fictional and written by AI, and checks that each one's source link and image credit add up. That part is a labelled demo, not AI detection.
 
 Run `evaluate.py` first: it trains the model and signs it with a key made on your machine, and the demo refuses a model it cannot verify. The first run builds the training bank and takes about an hour on six cores; it can be stopped and resumed. Later runs take about two minutes. It keeps about 2 GB in `cache/`.
 
