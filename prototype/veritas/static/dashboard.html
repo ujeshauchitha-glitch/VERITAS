@@ -2,188 +2,675 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>VERITAS · live triage</title>
+<title>VERITAS</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="veritas-token" content="__TOKEN__">
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --mute:#667085; --line:#e4e7ec;
-          --fake:#c0362c; --likely:#d9822b; --unc:#6941c6; --ok:#2e7d4f; --disc:#1570a6; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:14px 22px; background:#101828; color:#fff; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size:18px; margin:0; letter-spacing:.3px; }
-  header .sub { color:#98a2b3; font-size:12px; }
-  .stat { font-size:12px; color:#d0d5dd; } .stat b { color:#fff; font-size:15px; }
-  .bar { height:6px; width:120px; background:#344054; border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; }
-  .bar i { display:block; height:100%; background:#53b1fd; }
-  main { display:grid; grid-template-columns: 420px 1fr; gap:16px; padding:16px 22px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
-  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--mute); margin:2px 0 10px; }
-  .q { max-height:46vh; overflow:auto; }
-  .cardq { border:1px solid var(--line); border-left:4px solid var(--fake); border-radius:8px; padding:8px 10px; margin-bottom:8px; cursor:pointer; }
-  .cardq:hover, .cardq.sel { background:#f2f4f7; }
-  .cardq.LIKELY_FAKE { border-left-color:var(--likely); } .cardq.UNCERTAIN { border-left-color:var(--unc); }
-  .cardq.DISCLOSED_AI, .cardq.DEBUNK, .cardq.ALTERED { border-left-color:var(--disc); } .cardq.UNVERIFIED { border-left-color:#475467; }
-  .rank { font-weight:700; color:var(--mute); margin-right:6px; }
-  .badge { display:inline-block; font-size:11px; font-weight:600; padding:1px 7px; border-radius:10px; color:#fff; }
-  .b-FAKE{background:var(--fake)} .b-LIKELY_FAKE{background:var(--likely)} .b-UNCERTAIN{background:var(--unc)}
-  .b-AUTHENTIC{background:var(--ok)} .b-DISCLOSED_AI,.b-DEBUNK,.b-ALTERED{background:var(--disc)}
-  .b-UNVERIFIED{background:#475467}
-  .strip { display:grid; grid-template-columns:52px 1fr 40px; gap:8px; align-items:center; font-size:12px; margin:6px 0; }
-  .strip .rail { height:14px; background:#e4e7ec; border-radius:3px; position:relative; overflow:hidden; }
-  .strip .rail i { position:absolute; top:0; bottom:0; background:var(--fake); }
-  .meta { color:var(--mute); font-size:12px; }
-  .snip { margin-top:3px; }
-  .camp { font-size:11px; background:#fef3f2; color:#b42318; padding:1px 6px; border-radius:8px; margin-left:4px; }
-  #detail .top { display:flex; gap:16px; flex-wrap:wrap; }
-  #detail img { max-width:100%; border:1px solid var(--line); border-radius:6px; image-rendering:pixelated; }
-  .verdict { font-size:20px; font-weight:700; margin:4px 0; }
-  .summary { background:#f9fafb; border:1px solid var(--line); border-radius:8px; padding:10px; margin:8px 0; }
-  table { border-collapse:collapse; width:100%; font-size:13px; }
-  td, th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; vertical-align:top; }
-  th { color:var(--mute); font-weight:600; font-size:12px; }
-  .cite { font-weight:700; color:#1570a6; }
-  .trace li { margin:2px 0; } .skipped { color:var(--mute); }
-  .contrib { display:flex; align-items:center; gap:6px; font-size:12px; margin:2px 0; }
-  .contrib span.l { width:80px; color:var(--mute); }
-  .contrib .track { flex:1; height:8px; background:#f2f4f7; position:relative; border-radius:4px; }
-  .contrib .track i { position:absolute; top:0; bottom:0; }
-  button { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-weight:600; }
-  button.c { border-color:var(--fake); color:var(--fake); } button.a { border-color:var(--ok); color:var(--ok); }
-  #ticker { grid-column: 1 / span 2; }
-  #ticker table td { font-size:12px; }
-  .empty { color:var(--mute); padding:30px; text-align:center; }
-  .note { font-size:12px; color:var(--mute); }
-  #drift { display:none; background:#fef3f2; color:#b42318; border-bottom:1px solid #fecdca; padding:8px 22px; font-weight:600; }
-  #drift.on { display:block; }
+  :root {
+    color-scheme: light;
+    --ink:#10244a; --soft:#4b5f7f; --line:#cfdaea; --film:#0d2147; --paper:#eef4fc;
+    --red:#d3262b; --amber:#b25e00; --blue:#1a5fc4; --green:#197044;
+    --display:Bahnschrift,"DIN Alternate","Barlow","Roboto Condensed",system-ui,sans-serif;
+    --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    --ease:cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { scrollbar-gutter:stable; }
+  body { margin:0; min-height:100vh; font:16px/1.5 var(--body); color:var(--ink);
+         background:linear-gradient(160deg,#0a1f4d,#1b55b8 60%,#0d2a66) fixed; }
+  /* the gallery wall: a slow blue marble, darker at the top where text sits on it */
+  #wall { position:fixed; inset:0; width:100%; height:100%; z-index:-2; }
+  body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(#071a42d9, #071a4299 300px, #071a4226 620px); }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
+  :focus-visible { outline:3px solid var(--blue); outline-offset:3px; border-radius:4px; }
+  .wrap { max-width:1320px; margin:0 auto; padding:0 32px; }
+
+  /* top */
+  .top { display:flex; align-items:center; gap:20px; padding-top:22px; }
+  .brand { color:#fff; font:600 22px/1 var(--display); letter-spacing:.02em; }
+  .live { margin-left:auto; display:flex; align-items:center; gap:14px; color:#dce9ff; font-size:14px; font-variant-numeric:tabular-nums; }
+  .rail { width:150px; height:4px; border-radius:2px; background:#ffffff40; overflow:hidden; }
+  .rail i { display:block; height:100%; background:#fff; transform-origin:left; transform:scaleX(0); transition:transform 1s linear; }
+  .still { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; color:#fff; background:#ffffff1f; transition:background .2s; }
+  .still:hover { background:#ffffff45; } .still svg { width:12px; height:12px; }
+  .banner { margin-top:16px; padding:12px 16px; border-radius:8px; background:#fff; border:2px solid var(--red); font-size:15px; }
+
+  h1 { color:#fff; font:600 clamp(32px,4.4vw,54px)/1.08 var(--display); margin:44px 0 26px; max-width:20ch; text-wrap:balance; font-variant-numeric:tabular-nums; }
+
+  /* filters */
+  .filters { position:sticky; top:12px; z-index:5; width:fit-content; max-width:100%; padding:5px; display:flex; gap:2px; flex-wrap:wrap;
+             background:#fff; border-radius:27px; box-shadow:0 14px 30px -14px #020c26b3; }
+  .filters button { display:flex; gap:9px; align-items:center; padding:9px 16px; border-radius:22px; font-size:15px; transition:background .2s; }
+  .filters button:hover { background:var(--paper); }
+  .filters button[aria-pressed=true] { background:var(--ink); color:#fff; }
+  .filters b { font:600 16px/1 var(--display); font-variant-numeric:tabular-nums; }
+  .filters svg { width:18px; height:18px; flex:none; }
+  .filters [aria-pressed=true] svg { color:#fff; }
+  .hint { margin:16px 0 24px; color:#e4eeff; font-size:15px; }
+
+  /* light table */
+  .sheet { display:grid; grid-template-columns:repeat(auto-fill,minmax(172px,1fr)); gap:34px 26px; padding-bottom:90px; }
+  .tile { display:block; min-width:0; background:#fff; border:5px solid var(--film); padding:12px 12px 10px; border-radius:2px;
+          box-shadow:0 18px 26px -14px #020c26cc, 0 2px 5px #020c2666; transition:transform .3s var(--ease), box-shadow .3s var(--ease); }
+  .tile.stack { box-shadow:6px -6px 0 -1px #a9c8f2, 12px -12px 0 -2px #6f9fe0, 0 18px 26px -14px #020c26cc; }
+  .tile:hover { transform:translateY(-6px); box-shadow:0 30px 34px -18px #020c26e6, 0 3px 6px #020c2666; }
+  .tile.stack:hover { box-shadow:8px -8px 0 -1px #a9c8f2, 16px -16px 0 -2px #6f9fe0, 0 30px 34px -18px #020c26e6; }
+  .tile:active { transform:translateY(-2px); }
+  .frame { position:relative; display:block; aspect-ratio:1; background:var(--film); box-shadow:0 0 0 1px #10244a2e; }
+  .frame img { width:100%; height:100%; object-fit:cover; display:block; }
+  .frame .words::after { content:""; position:absolute; left:0; right:0; bottom:0; height:46px; background:linear-gradient(#eef4fc00,var(--paper) 70%); }
+  .copies .frame .words::after { display:none; }
+  .frame .words { display:block; height:100%; overflow:hidden; background:var(--paper); padding:10px; font-size:13px; line-height:1.38; overflow-wrap:anywhere; }
+  .kind { position:absolute; left:7px; bottom:7px; width:26px; height:26px; border-radius:50%; background:#fff; display:grid; place-items:center; }
+  .kind svg { width:12px; height:12px; }
+  .cap { display:flex; justify-content:space-between; gap:8px; margin-top:8px; font-size:14px; }
+  .cap span:last-child { color:var(--soft); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cap b { font-weight:600; }
+  .done .frame img, .done .words { opacity:.45; }
+
+  .mark { position:absolute; inset:4%; width:92%; height:92%; overflow:visible; pointer-events:none; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; }
+  .mark path { stroke-width:5.5; }
+  .mark path + path.thin { stroke-width:2; opacity:.55; }
+  .mark.corner { inset:auto 0 0 auto; right:6px; bottom:6px; width:26px; height:26px; }
+  .mark.corner path { stroke-width:15; }
+  .mark.halo { filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff); }
+  .fresh .mark path { stroke-dasharray:1; stroke-dashoffset:1; stroke-opacity:0; animation:draw .5s .35s var(--ease) forwards; }
+  .fresh .mark path:nth-child(2) { animation-delay:.6s; }
+  @keyframes draw { 1% { stroke-opacity:1; } to { stroke-dashoffset:0; stroke-opacity:1; } }
+  .c-fake { color:var(--red); } .c-you { color:var(--amber); } .c-label { color:var(--blue); } .c-clear { color:var(--green); } .c-watch { color:var(--soft); }
+
+  .empty { grid-column:1/-1; margin:0; padding:26px 30px; background:#fff; border-radius:4px; font-size:19px; width:fit-content; max-width:min(44ch,100%); }
+
+  /* scanning your own file */
+  .drop { display:grid; justify-items:center; gap:14px; padding:78px 30px; text-align:center; background:#fff; border-radius:4px; box-shadow:0 26px 46px -26px #020c26e6;
+          outline:3px dashed #9db9e6; outline-offset:-18px; }
+  .drop h1 { color:var(--ink); max-width:none; margin:0; font-size:clamp(28px,3.6vw,44px); }
+  .drop p { margin:0; color:var(--soft); max-width:52ch; }
+  .drop .act { background:var(--ink); color:#fff; border-color:var(--ink); } .drop .act:hover { background:var(--blue); border-color:var(--blue); }
+  body.over::after { content:"Drop to scan"; position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:#0a2157e0; color:#fff; font:600 54px var(--display); }
+  .exhibit img.own, .exhibit video { width:100%; height:auto; max-height:68vh; display:block; object-fit:contain; } .exhibit audio { width:100%; display:block; }
+  .work { height:8px; border-radius:4px; background:var(--paper); overflow:hidden; margin:20px 0 10px; }
+  .work i { display:block; height:100%; width:100%; background:var(--blue); transform-origin:left; transform:scaleX(.04); transition:transform .4s var(--ease); }
+  .scale { position:relative; height:12px; border-radius:6px; margin:30px 0 8px; background:linear-gradient(90deg,#3c9a6b 0 var(--a),#e0a13c var(--a) var(--b),#dc4a4a var(--b)); }
+  .scale i { position:absolute; top:-7px; width:6px; height:26px; margin-left:-3px; border-radius:3px; background:var(--ink); box-shadow:0 0 0 3px #fff; }
+  .ends { display:flex; justify-content:space-between; color:var(--soft); font-size:15px; margin-bottom:34px; }
+  .cuts { display:flex; gap:3px; margin:24px 0 8px; } .cuts button { flex:1; height:44px; border-radius:3px; background:#3c9a6b; transition:transform .2s var(--ease); }
+  .cuts button:hover { transform:translateY(-4px); } .cuts .ai { background:var(--red); } .cuts .unsure { background:#e0a13c; } .cuts .none { background:var(--line); }
+
+  #result .why li:last-child { border-bottom:0; }
+
+  /* one case */
+  .bar { display:flex; align-items:center; gap:10px; padding:24px 0 20px; }
+  .pill { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:0 17px; border-radius:22px; background:#fff; font-size:15px; transition:background .2s, color .2s; }
+  .pill:hover { background:var(--ink); color:#fff; }
+  .pill:disabled { opacity:.4; pointer-events:none; }
+  .pill svg { width:15px; height:15px; }
+  .bar :focus-visible, .top :focus-visible, .tile:focus-visible { outline-color:#fff; border-radius:22px; } .tile:focus-visible { border-radius:3px; }
+  .bar .sp { flex:1; }
+  .case { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:40px; align-items:start; padding-bottom:90px; }
+  .plaque { background:#fff; border-radius:4px; box-shadow:0 26px 46px -26px #020c26e6; }
+  .left .plaque { margin-top:22px; padding:18px 22px 20px; } .plaque.main { padding:34px 38px 38px; }
+  .left { position:sticky; top:20px; max-width:560px; }
+  .exhibit { position:relative; background:var(--film); padding:12px; border:12px solid #fff; border-radius:3px; box-shadow:0 34px 50px -26px #020c26; }
+  .exhibit .view { position:relative; display:block; aspect-ratio:1; overflow:hidden; }
+  .exhibit .view.wide { aspect-ratio:800/400; }
+  .exhibit img, .exhibit canvas { width:100%; height:100%; display:block; object-fit:fill; }
+  .exhibit .words { background:#fff; padding:38px 32px; font:500 clamp(20px,2.1vw,27px)/1.35 var(--body); overflow-wrap:anywhere; }
+  .box { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:none; stroke:var(--red); stroke-width:1.5; stroke-linejoin:round; filter:drop-shadow(0 0 .6px #fff); }
+  .box.mild { stroke:#ffc24d; filter:drop-shadow(0 0 .7px #000); }
+  .box path { stroke-dasharray:1; stroke-dashoffset:1; animation:draw .8s .45s var(--ease) forwards; }
+  .box.pulse { animation:pulse .7s 2; }
+  @keyframes pulse { 50% { opacity:.15; } }
+  .needle { position:absolute; top:0; bottom:0; left:0; width:2px; background:#fff; box-shadow:0 0 5px #000; pointer-events:none; }
+
+  .player { display:flex; align-items:center; gap:14px; padding:12px 2px 2px; color:#fff; }
+  .play { width:46px; height:46px; flex:none; border-radius:50%; background:#fff; color:var(--ink); display:grid; place-items:center; transition:transform .2s var(--ease); }
+  .play:hover { transform:scale(1.07); } .play svg { width:17px; height:17px; }
+  .exhibit :focus-visible { outline-color:#fff; }
+  .time { font:500 15px/1 var(--display); font-variant-numeric:tabular-nums; min-width:78px; text-align:right; }
+  .tracks { position:relative; flex:1; padding:10px 0; cursor:pointer; touch-action:none; }
+  .track { position:relative; height:9px; margin:3px 0; border-radius:5px; background:#ffffff38; overflow:hidden; }
+  .track i { position:absolute; top:0; bottom:0; background:#ff5a55; }
+  .knob { position:absolute; top:3px; bottom:3px; width:3px; margin-left:-1.5px; border-radius:2px; background:#fff; pointer-events:none; }
+  .legend { margin:0 0 10px; font-size:15px; color:var(--soft); }
+  .legend b { color:var(--red); font-weight:600; }
+
+  .post { margin:0; font-size:17px; overflow-wrap:anywhere; }
+  .who { color:var(--soft); font-size:15px; margin:6px 0 0; }
+
+  .case .verdict { display:flex; align-items:center; gap:16px; margin:0; font:600 clamp(36px,4.6vw,58px)/1.02 var(--display); }
+  .case .verdict:focus { outline:none; }
+  .verdict svg { width:54px; height:54px; position:static; flex:none; }
+  .verdict .mark path { stroke-width:11; }
+  .lead { font-size:19px; margin:14px 0 24px; max-width:48ch; }
+  .ask { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:38px; }
+  .act { min-height:48px; padding:0 22px; border-radius:8px; font-weight:600; background:#fff; border:2px solid currentColor; transition:background .2s,color .2s; }
+  .act.f { color:var(--red); } .act.r { color:var(--green); }
+  .act.f:hover, .act.f[aria-pressed=true] { background:var(--red); color:#fff; border-color:var(--red); }
+  .act.r:hover, .act.r[aria-pressed=true] { background:var(--green); color:#fff; border-color:var(--green); }
+  .said { font-size:15px; color:var(--soft); flex-basis:100%; min-height:1.5em; margin:0; }
+
+  h2 { font:600 23px/1.2 var(--display); margin:0 0 8px; }
+  .why { list-style:none; margin:0; padding:0; }
+  .why li { padding:15px 0; border-bottom:1px solid var(--line); max-width:66ch; overflow-wrap:anywhere; }
+  .why .go { display:inline-flex; align-items:center; gap:7px; margin-top:7px; color:var(--blue); font-weight:600; font-size:15px; }
+  .why .go:hover { text-decoration:underline; text-underline-offset:3px; } .why .go svg { width:11px; height:11px; }
+  .more { margin:14px 0 0; color:var(--blue); font-weight:600; font-size:15px; }
+  .copies { margin-top:38px; } .copies .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:10px; margin-top:12px; }
+  .copies button { transition:transform .2s var(--ease); } .copies button:hover { transform:translateY(-3px); } .copies .words { padding:5px; font-size:8px; line-height:1.3; }
+  details { margin-top:38px; border-top:1px solid var(--line); padding-top:18px; }
+  summary { cursor:pointer; font:600 23px/1.2 var(--display); width:fit-content; }
+  details h3 { font:600 16px/1.3 var(--body); margin:26px 0 10px; }
+  .push { display:grid; grid-template-columns:118px 1fr 52px; gap:12px; align-items:center; font-size:15px; margin:7px 0; }
+  .push div { position:relative; height:11px; background:linear-gradient(90deg,transparent calc(50% - .5px),var(--soft) 0 calc(50% + .5px),transparent 0); }
+  .push i { position:absolute; top:0; bottom:0; border-radius:2px; }
+  .push span:last-child, .steps span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  .steps { list-style:none; margin:0; padding:0; font-size:15px; }
+  .steps li { display:flex; justify-content:space-between; gap:20px; padding:5px 0; }
+  .steps .no { color:var(--soft); }
+  .fine { color:var(--soft); font-size:15px; max-width:66ch; }
+
+  ::view-transition-group(exhibit) { animation-duration:.42s; animation-timing-function:cubic-bezier(.2,.8,.2,1); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.22s; }
+
+  @media (max-width:860px) {
+    .wrap { padding:0 18px; } h1 { margin:30px 0 18px; }
+    .case { grid-template-columns:minmax(0,1fr); gap:30px; } .left { position:static; max-width:none; }
+    .sheet { grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:22px 16px; } .tile { border-width:4px; padding:7px 7px 6px; } .cap { font-size:13px; } .plaque.main { padding:24px 20px 28px; } .exhibit { border-width:8px; padding:8px; }
+    .filters { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .filters button { white-space:nowrap; flex:none; }
+    .rail { width:60px; } .top { gap:12px; flex-wrap:wrap; } .drop { padding:56px 30px; } .cap { flex-direction:column; gap:0; } .bar .pill span { display:none; } .bar #back span { display:inline; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration:.01ms !important; animation-delay:0s !important; transition-duration:.01ms !important; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <div><h1>VERITAS</h1><div class="sub">Proactive deepfake &amp; disinformation watch · sandbox (simulated feed, no real people or data)</div></div>
-  <div class="stat">Simulated clock <b id="clock">0:00</b></div>
-  <div class="stat" id="plats"></div>
-  <div class="stat" id="counts"></div>
-</header>
-<div id="drift"></div>
-<main>
-  <div>
-    <section style="margin-bottom:16px">
-      <h2>Priority queue · flagged (risk × harm × reach)</h2>
-      <div id="flags" class="q"><div class="empty">Watching feeds…</div></div>
-    </section>
-    <section>
-      <h2>Human review lane · agent abstained <span class="note" id="watching"></span></h2>
-      <div id="review" class="q" style="max-height:28vh"><div class="empty">Nothing uncertain yet.</div></div>
-    </section>
-    <section style="margin-top:16px">
-      <h2>Labelled automatically · nobody has to look</h2>
-      <div id="labels" class="q" style="max-height:22vh"><div class="empty">No labels yet.</div></div>
-    </section>
-  </div>
-  <section id="detail"><div class="empty">Select a flagged item to see the verdict, the evidence and how the agent got there.</div></section>
-  <section id="ticker"><h2>Live feed (everything the watcher picked up, newest first)</h2><table id="tick"></table></section>
-</main>
+<canvas id="wall" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header class="top">
+    <button class="brand" id="home">VERITAS</button>
+    <button type="button" class="pill" id="scan"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1.500 5V1.500H5M11 1.500h3.500V5M14.500 11v3.500H11M5 14.500H1.500V11M4 8h8"/></svg>Scan a file</button>
+    <div class="live"><span id="status">Connecting</span><span class="rail"><i id="progress"></i></span><button type="button" class="still" id="still"></button></div>
+  </header>
+  <div class="banner" id="banner" role="alert" hidden></div>
+
+  <main id="table">
+    <h1 id="headline">Watching the feeds</h1>
+    <div class="filters" id="filters" role="group" aria-label="Show posts"></div>
+    <p class="hint" id="hint"></p>
+    <div class="sheet" id="sheet"></div>
+  </main>
+  <main id="case" hidden></main>
+</div>
+
 <script>
-const $ = (id) => document.getElementById(id);
-let selected = null;
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtT = (s) => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
-const plat = {chirp:"Chirp (social)", relay:"Relay (messaging)", clipstream:"Clipstream (video)"};
-const media = {image:"🖼", audio:"🎙", video:"🎬", null:"📝"};
-
-function card(c, i) {
-  const camp = c.n_posts > 1 ? `<span class="camp">${c.n_posts} posts · ${c.n_accounts} accounts</span>` : "";
-  return `<div class="cardq ${c.verdict} ${selected===c.id?'sel':''}" onclick="show('${esc(c.id)}')">
-    <span class="rank">#${i+1}</span><span class="badge b-${c.verdict}">${c.verdict.replace("_"," ")}</span>${camp}
-    <span class="meta" style="float:right">${media[c.media]} ${c.platforms.map(p=>plat[p].split(" ")[0]).join(", ")} · ${fmtT(c.ts)}</span>
-    <div class="snip">${esc(c.text)}</div>
-    <div class="meta">priority ${c.priority.toFixed(3)} · ${c.proof ? "direct proof" : "p(fake) " + c.p.toFixed(2)} · reach ~${c.reach.toLocaleString()}</div></div>`;
-}
-
-async function tick() {
-  const s = await (await fetch("/api/state")).json();
-  $("clock").textContent = fmtT(s.sim_now);
-  const tot = Object.values(s.seen).reduce((a,b)=>a+b,0);
-  $("plats").innerHTML = Object.entries(s.seen).map(([k,v]) => `${plat[k]} <b>${v}</b>`).join(" · ") +
-     ` &nbsp;<span class="bar"><i style="width:${100*tot/Math.max(s.total,1)}%"></i></span>`;
-  $("counts").innerHTML = Object.entries(s.counts).map(([k,v]) => `<span class="badge b-${esc(k)}">${esc(k.replace("_"," "))} ${v}</span>`).join(" ");
-  const dr = s.drift || {};
-  $("drift").className = dr.alarm ? "on" : "";
-  $("drift").textContent = dr.alarm ? "Drift alarm: the feed no longer looks like the calibration data (" + dr.reasons.join("; ") +
-     "). Confidence guarantees may not hold; check for a new generator or campaign style." : "";
-  $("flags").innerHTML = s.flags.length ? s.flags.map(card).join("") : '<div class="empty">Watching feeds…</div>';
-  $("watching").textContent = s.watching ? `· ${s.watching} low-risk post(s) on watch, re-checked when copies appear` : "";
-  $("review").innerHTML = s.review.length ? s.review.map(card).join("") : '<div class="empty">Nothing uncertain yet.</div>';
-  $("labels").innerHTML = s.labels.length ? s.labels.map(c => `<div class="cardq ${c.verdict} ${selected===c.id?'sel':''}" onclick="show('${esc(c.id)}')">
-    <span class="badge b-${c.verdict}">${c.verdict.replace("_"," ")}</span> <span class="meta">${media[c.media]} ${fmtT(c.ts)}</span>
-    <div class="snip">${esc(c.text)}</div></div>`).join("") : '<div class="empty">No labels yet.</div>';
-  $("tick").innerHTML = "<tr><th>t</th><th>platform</th><th></th><th>post</th><th>verdict</th><th>p(fake)</th></tr>" +
-    s.ticker.map(c => `<tr onclick="show('${esc(c.id)}')" style="cursor:pointer"><td>${fmtT(c.ts)}</td><td>${plat[c.platform]}</td><td>${media[c.media]}</td>
-      <td>${esc(c.text.slice(0,110))}</td><td><span class="badge b-${c.verdict}">${c.verdict.replace("_"," ")}</span></td><td>${c.proof ? "proof" : c.p.toFixed(2)}</td></tr>`).join("");
-}
-
-async function show(id) {
-  selected = id;
-  const d = await (await fetch("/api/case/" + id)).json();
-  const e = d.explanation;
-  const summary = esc(e.summary).replace(/\[(E\d+)\]/g, '<span class="cite">[$1]</span>');
-  const ev = e.evidence.map(x => `<tr><td class="cite">${x.id}</td><td>${esc(x.text)}</td><td>${esc(x.where)}</td>
-      <td>${esc(x.type)}</td><td>${x.supports_fake ? "points to fake" : "context / counter-evidence"}</td></tr>`).join("");
-  const tr = d.trace.map(t => t.status !== "ran"
-      ? `<li class="skipped">${t.status === "failed" ? "✖" : "⏭"} ${t.tool}: ${t.status} (${esc(t.why)})</li>`
-      : `<li>✔ <b>${t.tool}</b> · ${t.ms} ms${t.n_facts!==undefined?` · ${t.n_facts} finding(s)`:""}${t.note?` · <span class="meta">${esc(t.note)}</span>`:""}</li>`).join("");
-  const gc = Object.entries(d.decision.group_contrib).map(([k,v]) => {
-      const w = Math.min(Math.abs(v)*12, 50);
-      const st = v >= 0 ? `left:50%;width:${w}%;background:#f04438` : `right:50%;width:${w}%;background:#12b76a`;
-      return `<div class="contrib"><span class="l">${k}</span><div class="track"><i style="${st}"></i></div><span>${v>0?"+":""}${v}</span></div>`; }).join("");
-  const hasMedia = d.media;
-  // where in the file the manipulated stretches are
-  const strips = Object.entries(d.decision.found || {}).map(([k, v]) => `<div class="strip"><span>${k === "audio" ? "Voice" : "Picture"}</span>
-    <div class="rail">${v.map(([a, b]) => `<i style="left:${100*a/d.seconds}%;width:${100*(b-a)/d.seconds}%" title="${a.toFixed(1)}-${b.toFixed(1)} s"></i>`).join("")}</div>
-    <span class="meta">${Math.round(100*v.reduce((t,[a,b])=>t+b-a,0)/d.seconds)}%</span></div>`).join("");
-  $("detail").innerHTML = `
-   <div class="top">
-     ${hasMedia ? `<div><img src="/media/${id}.png"><div class="note">${d.media==="video" ? "sampled frames (red = suspected blended frame) + audio spectrogram" : d.media==="audio" ? "voice note spectrogram (0–8 kHz)" : "image as posted"}</div></div>` : ""}
-     <div style="flex:1;min-width:320px">
-       <span class="badge b-${d.verdict}">${d.verdict.replace("_"," ")}</span>
-       <div class="verdict">${esc(e.headline)}</div>
-       <div><b>Confidence:</b> ${esc(e.confidence)}</div>
-       <div class="meta">${plat[d.platform]} · @${esc(d.account.handle)} (${d.account.age_days} days old, ${d.account.followers.toLocaleString()} followers) · posted ${fmtT(d.ts)} · item ${d.id}</div>
-       <div class="snip" style="margin-top:6px">“${esc(d.full_text)}”</div>
-       <div class="summary"><b>Why:</b> ${summary}</div>
-       ${strips ? `<div class="meta">Suspicious stretches in the ${d.seconds.toFixed(1)} s file</div>${strips}` : ""}
-       ${d.siblings.length>1 ? `<div class="meta">Part of a cluster of ${d.siblings.length} near-identical posts.</div>` : ""}
-       <div style="margin-top:8px"><button class="c" onclick="fb('${id}','confirm_fake')">Confirm fake</button>
-         <button class="a" onclick="fb('${id}','mark_authentic')">Mark authentic</button>
-         <span id="fbmsg" class="note"></span></div>
-     </div>
-   </div>
-   <h2 style="margin-top:14px">Evidence (every claim above cites one of these)</h2>
-   <table><tr><th>ID</th><th>Finding</th><th>Where</th><th>Type</th><th>Direction</th></tr>${ev || '<tr><td colspan=5 class="meta">No notable findings.</td></tr>'}</table>
-   <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
-     <div><h2>Tool chain (as planned and run)</h2><ul class="trace">${tr}</ul></div>
-     <div><h2>How the score was formed</h2>
-       <div class="meta">Calibrated p(fake) = <b>${d.decision.p_fake.toFixed(3)}</b> · conformal set (authentic covered 97%, fakes 90%) = {${esc(d.decision.prediction_set.join(", "))}}
-       ${d.decision.rule ? `<br>Rule: ${esc(d.decision.rule)}` : ""}
-       ${d.media ? `<br>Reality check: p = ${d.decision.novelty_p.toFixed(3)} that authentic ${esc(d.media)} looks this unusual` : ""}
-       ${d.decision.stress ? `<br>Stress test (${esc(d.decision.stress.how)}): p ${d.decision.stress.p_before.toFixed(2)} → ${d.decision.stress.p_after.toFixed(2)} ${d.decision.stress.survived ? "(held)" : "(fragile: softened)"}` : ""}
-       <br>Independent evidence types pointing to fake: ${esc(d.decision.agreeing.join(", ")) || "none"}</div>
-       <div style="margin-top:6px">${gc}</div>
-       <div class="note">Bars: contribution of each evidence group to the log-odds (red = towards fake, green = towards authentic).</div>
-     </div>
-   </div>
-   <div class="note" style="margin-top:10px"><b>Known limits:</b> ${esc(e.limits)} Explanation source: ${esc(e.source)}.</div>`;
-  tick();
-}
-
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const plural = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const TOKEN = document.querySelector('meta[name="veritas-token"]').content;
-async function fb(id, decision) {
-  const r = await fetch("/api/feedback", {method:"POST", headers:{"Content-Type":"application/json", "X-Veritas-Token":TOKEN},
-                                          body: JSON.stringify({id, decision})});
-  $("fbmsg").textContent = r.ok ? " recorded in the reviewer log (needs a second reviewer before any re-calibration)" : " not accepted";
+const calm = matchMedia("(prefers-reduced-motion:reduce)");
+
+const PLATFORM = { chirp: "Chirp", relay: "Relay", clipstream: "Clipstream" };
+const NAME = { FAKE: "Fake", LIKELY_FAKE: "Likely fake", UNCERTAIN: "Not sure", AUTHENTIC: "Looks real",
+  DISCLOSED_AI: "AI, and says so", DEBUNK: "Debunks a fake", ALTERED: "Altered", UNVERIFIED: "Unconfirmed" };
+const LANE = { flag: "fake", review: "you", label: "label", watch: "watch", clear: "clear" };
+const FILTERS = [
+  ["all", "Everything", "Newest first. Select any post to see why VERITAS decided what it did."],
+  ["fake", "Fake", "Most urgent first. Copies of the same post are stacked together."],
+  ["you", "Needs you", "VERITAS could not settle these. Look at the evidence, then decide."],
+  ["label", "Labelled", "AI or edited media that is honest about it. Labelled, not accused."],
+  ["watch", "On watch", "Unclear but low risk. VERITAS checks again if copies appear."],
+  ["clear", "Looks real", "No convincing sign of a fake was found."]];
+const LEAD = {
+  flag: "Flagged automatically, so people can be warned.", review: "The evidence does not settle it. This one needs your decision.",
+  label: "This gets a label so viewers know. It is not treated as a fake.", watch: "Unclear but low risk. VERITAS will check again if copies appear.",
+  clear: "No convincing sign of a fake was found. Nothing to do." };
+const TOOL = { provenance_check: "Where the file came from", similarity_lookup: "Match with known fakes", context_check: "Claim, account and spread",
+  watermark_check: "AI watermarks", watermark_rescaled: "AI watermarks after resizing", image_forensics: "Picture detector", audio_forensics: "Voice detector",
+  video_forensics: "Video detector", camera_fingerprint: "Camera fingerprint", calibrated_fusion: "Total, with the final decision", stress_test: "Stress test" };
+const PART = { provenance: "File origin", watermark: "Watermarks", similarity: "Known fakes", context: "Claim, account", image: "Picture", audio: "Voice", video: "Video", text: "Wording" };
+const ICON = {
+  play: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.5 1.2v13.6L14.6 8z"/></svg>',
+  pause: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 1.5h4v13h-4zM9.5 1.5h4v13h-4z"/></svg>',
+  voice: '<svg viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 6.5v3M6 3v10M10 1.5v13M14 6v4"/></svg>',
+  left: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2 4.5 8l6 6"/></svg>',
+  right: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 2 6 6-6 6"/></svg>' };
+
+// Grease-pencil marks. Every verdict has its own shape as well as its own colour.
+const STROKE = {
+  cross: '<path pathLength="1" d="M15 18C34 35 62 64 86 84"/><path pathLength="1" d="M85 14C68 34 36 62 14 87"/>',
+  ring: '<path pathLength="1" d="M58 9C27 4 6 27 9 54s29 41 53 35 35-32 27-54S61 6 41 13"/>',
+  ask: '<path pathLength="1" d="M31 32C31 10 70 8 70 33c0 19-21 18-20 37"/><path pathLength="1" d="M50 88l.5 1"/>',
+  tag: '<path pathLength="1" d="M10 88C32 80 60 84 91 79"/><path pathLength="1" class="thin" d="M16 94c24-6 44-3 66-7"/>',
+  eye: '<path pathLength="1" d="M8 50C27 20 72 19 92 50 73 81 27 80 8 50"/><path pathLength="1" d="M50 42c11 0 11 16 0 16s-11-16 0-16"/>',
+  tick: '<path pathLength="1" d="M10 54c9 8 16 17 24 30C46 54 64 30 92 12"/>' };
+const shape = (verdict, lane) => lane === "flag" ? (verdict === "FAKE" ? "cross" : "ring") : { review: "ask", label: "tag", watch: "eye", clear: "tick" }[lane];
+const mark = (verdict, lane, cls = "") => {
+  const s = shape(verdict, lane), small = s === "tick" || s === "eye";
+  return `<svg class="mark halo c-${LANE[lane]} ${small ? "corner" : ""} ${cls}" viewBox="0 0 100 100" aria-hidden="true">${STROKE[s]}</svg>`;
+};
+
+/* ---------------------------------------------------------------- state */
+let posts = [], byId = new Map(), rev = -1, run = null, filter = "all", openId = null, lost = false, busy = false, first = true, scrollAt = 0;
+const tiles = new Map();                       // post id -> tile, kept between updates so nothing flickers
+
+const inFilter = (p, f) => f === "all" || (LANE[p.lane] === f && !(f === "you" && p.reviewed));
+function shown() {
+  if (filter === "all") return [...posts].reverse().map(p => ({ p, n: 1 }));
+  const list = posts.filter(p => inFilter(p, filter));
+  if (filter !== "fake" && filter !== "you") return list.reverse().map(p => ({ p, n: 1 }));
+  const groups = new Map();
+  for (const p of list) groups.has(p.group) ? groups.get(p.group).push(p) : groups.set(p.group, [p]);
+  return [...groups.values()].map(g => {
+    const top = g.reduce((a, b) => b.priority > a.priority ? b : a);
+    return { p: top, n: g.length, rank: top.priority * (1 + .1 * (g.length - 1)) };
+  }).sort((a, b) => b.rank - a.rank);
 }
-tick(); setInterval(tick, 1500);
+
+/* ---------------------------------------------------------------- light table */
+const face = p => p.media
+  ? `<img src="/media/${p.id}.thumb.png" alt="" draggable="false">`
+  : `<span class="words">${esc(p.text)}</span>`;
+function fill(el, p, n) {
+  const sig = [p.verdict, p.lane, n, p.reviewed, filter === "all"].join();
+  if (el.dataset.sig === sig) return;
+  el.dataset.sig = sig;
+  el.className = `tile ${n > 1 ? "stack" : ""} ${p.reviewed ? "done" : ""}`;
+  const kind = p.media === "video" ? ICON.play : p.media === "audio" ? ICON.voice : "";
+  const what = { video: "video", audio: "voice note", image: "picture" }[p.media] || "text post";
+  el.setAttribute("aria-label", `${NAME[p.verdict]}: ${what}. ${p.text}`);
+  el.innerHTML = `<span class="frame">${face(p)}${kind ? `<span class="kind">${kind}</span>` : ""}${mark(p.verdict, p.lane)}</span>
+    <span class="cap"><b class="c-${LANE[p.lane]}">${p.reviewed ? "You decided" : NAME[p.verdict]}</b><span>${n > 1 ? plural(n, "post") : clock(p.ts)}</span></span>`;
+}
+function drawTable() {
+  const count = Object.fromEntries(FILTERS.map(([f]) => [f, posts.filter(p => inFilter(p, f)).length]));
+  for (const [f] of FILTERS) $("n-" + f).textContent = count[f].toLocaleString();
+  $("headline").textContent = !posts.length ? "Watching the feeds"
+    : `${plural(posts.length, "post")} checked. ${count.you ? `${count.you} ${count.you === 1 ? "needs" : "need"} you.` : "None need you."}`;
+  $("hint").textContent = FILTERS.find(x => x[0] === filter)[2];
+
+  const list = shown(), sheet = $("sheet"), keep = new Set(list.map(x => x.p.id));
+  const view = innerHeight + 200, before = new Map(), glide = !first && !calm.matches;
+  if (glide) for (const [id, el] of tiles) { const r = el.getBoundingClientRect(); if (r.bottom > -200 && r.top < view) before.set(id, r); }
+  for (const [id, el] of tiles) if (!keep.has(id)) { el.remove(); tiles.delete(id); }
+  sheet.querySelector(".empty")?.remove();
+  const fresh = [];
+  let at = sheet.firstElementChild;
+  for (const { p, n } of list) {
+    let el = tiles.get(p.id);
+    if (!el) { el = document.createElement("button"); el.type = "button"; el.dataset.id = p.id; tiles.set(p.id, el); fresh.push(el); }
+    fill(el, p, n);
+    if (el === at) at = at.nextElementSibling; else sheet.insertBefore(el, at);
+  }
+  if (!list.length) sheet.innerHTML = `<p class="empty">${!posts.length ? "Posts appear here as soon as they are published. Nobody has to submit anything."
+    : filter === "you" ? "Nothing is waiting for you. VERITAS settled everything else on its own." : "No posts here yet."}</p>`;
+  if (glide) {                                 // slide what moved, drop in what is new
+    for (const [id, a] of before) {
+      const el = tiles.get(id); if (!el) continue;
+      const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+      if (dx || dy) el.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+    fresh.slice(0, 24).forEach(el => {
+      el.classList.add("fresh");
+      el.animate([{ opacity: 0, transform: "scale(.86)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+    });
+  }
+  first = false;
+}
+$("filters").innerHTML = FILTERS.map(([f, name]) => {
+  const icon = { fake: "cross", you: "ask", label: "tag", watch: "eye", clear: "tick" }[f];
+  return `<button type="button" data-f="${f}" aria-pressed="${f === filter}">${icon ? `<svg class="c-${f}" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" aria-hidden="true">${STROKE[icon]}</svg>` : ""}${name} <b id="n-${f}">0</b></button>`;
+}).join("");
+$("filters").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filter = b.dataset.f;
+  for (const x of $("filters").children) x.setAttribute("aria-pressed", x === b);
+  first = true; drawTable();
+  if (!calm.matches) $("sheet").animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" });
+};
+$("sheet").onclick = e => { const t = e.target.closest(".tile"); if (t) go(t.dataset.id); };
+
+/* ---------------------------------------------------------------- moving between the table and a case */
+const go = id => { location.hash = id || ""; };
+addEventListener("hashchange", route);
+async function route() {
+  const id = location.hash.slice(1);
+  if (!id) return openId && swap(null);
+  if (id === "scan") return openId !== "scan" && swap({ id, scan: true });
+  if (id === openId) return;
+  let d;
+  try { const r = await fetch("/api/case/" + encodeURIComponent(id)); if (!r.ok) return go(""); d = await r.json(); } catch { return; }
+  if (location.hash.slice(1) === id) swap(d);
+}
+async function swap(d) {
+  const from = openId, tileOf = id => tiles.get(id)?.querySelector(".frame");
+  const change = () => {
+    player?.stop(); player = null;
+    if (d) {
+      if (!openId) scrollAt = scrollY;
+      openId = d.id; $("table").hidden = true; $("case").hidden = false; d.scan ? drawScan() : drawCase(d); scrollTo(0, 0);
+    } else {
+      openId = null; job++; $("case").hidden = true; $("case").innerHTML = ""; $("table").hidden = false; first = true; drawTable(); scrollTo(0, scrollAt);
+    }
+  };
+  if (!document.startViewTransition || calm.matches || document.hidden) { change(); return after(); }
+  busy = true;
+  const a = d && !from ? tileOf(d.id) : null;
+  if (a) a.style.viewTransitionName = "exhibit";
+  let b;
+  const vt = document.startViewTransition(() => {
+    if (a) a.style.viewTransitionName = "";
+    change();
+    b = d ? (from ? null : document.querySelector(".exhibit")) : tileOf(from);
+    if (b) b.style.viewTransitionName = "exhibit";
+  });
+  try { await vt.finished; } catch {} finally { if (b) b.style.viewTransitionName = ""; busy = false; after(); }
+  function after() { d ? $("case").querySelector(".verdict")?.focus({ preventScroll: true }) : tiles.get(from)?.focus({ preventScroll: true }); }
+}
+
+/* ---------------------------------------------------------------- one case */
+let player = null;
+const spans = s => { const m = /^([\d.]+)-([\d.]+) s/.exec(s); return m ? [+m[1], +m[2]] : null; };
+const moment = s => { const m = /t=([\d.]+)s|\(([\d.]+)s\)/.exec(s); return m ? +(m[1] ?? m[2]) : null; };
+const region = s => { const m = /x=(\d+)-(\d+)px, y=(\d+)-(\d+)px/.exec(s); return m ? m.slice(1).map(Number) : null; };
+const sure = d => d.proof ? "There is direct proof." : d.lane === "clear" || d.lane === "label" ? "" : `VERITAS puts the chance it is fake at ${d.p >= .995 ? "over 99" : Math.round(d.p * 100)}%.`;
+
+function drawCase(d) {
+  const ev = d.explanation.evidence, seen = new Set(), list = [];
+  for (const e of [...ev.filter(e => e.supports_fake), ...ev.filter(e => !e.supports_fake)]) if (!seen.has(e.text)) { seen.add(e.text); list.push(e); }
+  const order = shown().map(x => x.p.id), i = order.indexOf(d.id), timed = d.media === "video" || d.media === "audio";
+  const boxes = d.media === "image" ? [...new Set(ev.filter(e => e.supports_fake).map(e => e.where).filter(region))] : [];
+  const reason = e => {
+    const sp = timed && spans(e.where), t = timed ? moment(e.where) : null, rg = d.media === "image" && region(e.where);
+    const jump = sp ? `<button type="button" class="go" data-from="${sp[0]}" data-to="${sp[1]}">${ICON.play}Play ${sp[0].toFixed(1)} to ${sp[1].toFixed(1)} s</button>`
+      : t !== null ? `<button type="button" class="go" data-seek="${t}">Show ${t.toFixed(2)} s</button>`
+      : rg && e.supports_fake ? `<button type="button" class="go" data-box="1">Show where</button>` : "";
+    return `<li>${esc(e.text)}${jump ? `<br>${jump}` : ""}</li>`;
+  };
+  const shows = list.findIndex(e => e.supports_fake && reason(e).includes('class="go"'));
+  if (shows > 2) list.splice(2, 0, ...list.splice(shows, 1));      // keep one finding you can see or play near the top
+  const top = list.slice(0, 3), rest = list.slice(3), found = Object.entries(d.decision.found || {}).filter(([, v]) => v.length);
+  const share = found.map(([k, v]) => `<b>${Math.min(100, Math.round(100 * v.reduce((t, [a, b]) => t + b - a, 0) / d.seconds))}%</b> of the ${k === "audio" ? "voice" : "picture"}`).join(" and ");
+  const track = k => `<div class="track">${(d.decision.found?.[k] || []).map(([a, b]) => `<i style="left:${100 * a / d.seconds}%;width:${100 * (b - a) / d.seconds}%"></i>`).join("")}</div>`;
+  const exhibit = !d.media ? `<div class="words">${esc(d.full_text)}</div>`
+    : d.media === "image" ? `<div class="view"><img src="/media/${d.id}.thumb.png" alt="Picture from the post">${boxes.length ? `<svg class="box ${d.lane === "flag" ? "" : "mild"}" viewBox="0 0 128 128" aria-hidden="true">${boxes.map(b => {
+        const [x, X, y, Y] = region(b); return `<path pathLength="1" d="M${x + 2} ${y + 1}C${(x + X) / 2} ${y - 1} ${X - 4} ${y + 2} ${X - 1} ${y + 2}C${X + 1} ${(y + Y) / 2} ${X - 2} ${Y - 4} ${X - 2} ${Y - 1}C${(x + X) / 2} ${Y + 1} ${x + 5} ${Y - 2} ${x + 1} ${Y - 1}C${x - 1} ${(y + Y) / 2} ${x + 2} ${y + 6} ${x + 1} ${y}"/>`; }).join("")}</svg>` : ""}</div>`
+    : `<div class="view ${d.media === "audio" ? "wide" : ""}">${d.media === "video" ? '<canvas width="64" height="64" aria-label="Video from the post"></canvas>' : `<img src="/media/${d.id}.sound.png" alt="Sound of the voice note: time runs left to right, low notes at the bottom"><i class="needle"></i>`}</div>
+       <div class="player"><button type="button" class="play" aria-label="Play">${ICON.play}</button>
+         <div class="tracks" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="${d.seconds.toFixed(1)}" aria-valuenow="0">${d.media === "video" ? track("video") : ""}${d.media === "audio" || d.decision.found?.audio?.length ? track("audio") : ""}<i class="knob"></i></div>
+         <span class="time"></span></div>`;
+  const pushes = Object.entries(d.decision.group_contrib).filter(([, v]) => Math.abs(v) >= .05).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  const big = Math.max(4, ...pushes.map(([, v]) => Math.abs(v)));
+  const st = d.decision.stress, others = d.siblings.filter(x => x !== d.id);
+
+  $("case").innerHTML = `
+  <nav class="bar" aria-label="Cases"><button type="button" class="pill" id="back">${ICON.left}<span>All posts</span></button><span class="sp"></span>
+    <button type="button" class="pill" data-go="${order[i - 1] || ""}" ${i > 0 ? "" : "disabled"} aria-label="Previous post">${ICON.left}<span>Previous</span></button>
+    <button type="button" class="pill" id="next" data-go="${i >= 0 && order[i + 1] || ""}" ${i >= 0 && order[i + 1] ? "" : "disabled"} aria-label="Next post"><span>Next</span>${ICON.right}</button></nav>
+  <div class="case">
+    <div class="left">
+      <div class="exhibit">${exhibit}</div>
+      <div class="plaque">${share ? `<p class="legend">Red shows the suspicious part: ${share}.</p>` : ""}
+      ${d.media ? `<p class="post">${esc(d.full_text)}</p>` : ""}
+      <p class="who">@${esc(d.account.handle)} on ${PLATFORM[d.platform]}, ${plural(d.account.followers, "follower")}, account ${plural(d.account.age_days, "day")} old. Seen by about ${d.reach.toLocaleString()} people.</p></div>
+    </div>
+    <div class="plaque main">
+      <h1 class="verdict fresh c-${LANE[d.lane]}" tabindex="-1" style="max-width:none">${mark(d.verdict, d.lane).replace("corner", "").replace("halo", "")}<span>${NAME[d.verdict]}</span></h1>
+      <p class="lead">${d.lane === "clear" && ev.some(e => e.supports_fake) ? "Something small looked odd, but not enough to call it a fake." : LEAD[d.lane]} ${sure(d)}</p>
+      <div class="ask"><button type="button" class="act f" data-say="confirm_fake" aria-pressed="${d.reviewed === "confirm_fake"}">It’s fake</button>
+        <button type="button" class="act r" data-say="mark_authentic" aria-pressed="${d.reviewed === "mark_authentic"}">It’s real</button>
+        <p class="said" id="said" role="status">${d.reviewed ? "Your decision is saved." : ""}</p></div>
+      <h2>${d.lane === "clear" ? "What VERITAS noticed" : "Why"}</h2>
+      ${list.length ? `<ul class="why">${top.map(reason).join("")}${rest.map(e => reason(e).replace("<li>", "<li hidden>")).join("")}</ul>` : `<p class="fine">None of the checks found anything unusual.</p>`}
+      ${rest.length ? `<button type="button" class="more" id="more">Show ${rest.length} more</button>` : ""}
+      ${others.length ? `<section class="copies"><h2>${plural(others.length, "matching post")}</h2><div class="row">${others.slice(0, 12).map(x => byId.get(x)).filter(Boolean).map(p => `<button type="button" data-go="${p.id}" aria-label="Open matching post: ${esc(p.text)}"><span class="frame">${face(p)}</span></button>`).join("")}</div></section>` : ""}
+      <details><summary>How it decided</summary>
+        ${pushes.length ? `<h3>What moved the decision: left towards real, right towards fake</h3>${pushes.map(([k, v]) => `<div class="push"><span>${PART[k] || esc(k)}</span><div><i style="${v > 0 ? "left" : "right"}:50%;width:${50 * Math.abs(v) / big}%;background:var(--${v > 0 ? "red" : "green"})"></i></div><span>${v > 0 ? "+" : ""}${v.toFixed(1)}</span></div>`).join("")}` : ""}
+        ${d.decision.rule ? `<p class="fine">Deciding rule: ${esc(d.decision.rule)}.</p>` : ""}
+        ${st ? `<h3>Stress test</h3><p class="fine">VERITAS made a harmless change (${esc(st.how)}) and checked again. The fake score went from ${Math.round(st.p_before * 100)}% to ${Math.round(st.p_after * 100)}%. ${st.survived ? "The evidence held up." : "The evidence was fragile, so the verdict was softened."}</p>` : ""}
+        <h3>Checks, in the order they ran</h3><ul class="steps">${d.trace.map(t => `<li class="${t.status === "ran" ? "" : "no"}"><span>${TOOL[t.tool] || esc(t.tool.replaceAll("_", " "))}</span><span>${t.status === "ran" ? `${t.ms} ms` : esc(t.status)}</span></li>`).join("")}</ul>
+        <h3>Known limits</h3><p class="fine">${esc(d.explanation.limits)}</p><p class="fine">Post ${d.id}</p>
+      </details>
+    </div>
+  </div>`;
+  if (timed) player = makePlayer(d);
+}
+$("case").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "back") go("");
+  else if (b.id === "choose") pick.click();
+  else if (b.dataset.at) { const v = $("own"); v.pause(); v.currentTime = +b.dataset.at; }
+  else if (b.dataset.go) go(b.dataset.go);
+  else if (b.dataset.say) decide(b.dataset.say);
+  else if (b.id === "more") { document.querySelectorAll(".why li[hidden]").forEach(x => x.hidden = false); b.remove(); }
+  else if (b.dataset.from) { reveal(); player?.play(+b.dataset.from, +b.dataset.to); }
+  else if (b.dataset.seek) { reveal(); player?.seek(+b.dataset.seek); }
+  else if (b.dataset.box) { reveal(); const x = document.querySelector(".box"); x.classList.remove("pulse"); void x.getBoundingClientRect(); x.classList.add("pulse"); }
+};
+const reveal = () => { const x = document.querySelector(".exhibit"), r = x.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) x.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" }); };
+async function decide(decision) {
+  const id = openId, say = t => { if (openId === id && $("said")) $("said").textContent = t; };
+  try {
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json", "X-Veritas-Token": TOKEN }, body: JSON.stringify({ id, decision }) });
+    if (!r.ok) return say(r.status === 403 ? "Not saved: VERITAS was restarted. Reload the page and decide again." : "Not saved. Try again.");
+  } catch { return say("Not saved: VERITAS is not running. Start it again, then decide."); }
+  if (byId.has(id)) byId.get(id).reviewed = decision;
+  if (openId === id) for (const b of document.querySelectorAll("[data-say]")) b.setAttribute("aria-pressed", b.dataset.say === decision);
+  say("Saved to the review log. It does not retrain VERITAS.");
+}
+
+/* ---------------------------------------------------------------- scanning your own file */
+let job = 0, waiting = null, ownUrl = null;
+const pick = Object.assign(document.createElement("input"), { type: "file", accept: "image/*,video/*,audio/*" });
+pick.onchange = () => { if (pick.files[0]) openFile(pick.files[0]); pick.value = ""; };
+function openFile(f) { waiting = f; if (openId === "scan") drawScan(); else go("scan"); }
+$("scan").onclick = () => { if (openId === "scan") pick.click(); else go("scan"); };
+let depth = 0;
+const hasFile = e => [...(e.dataTransfer?.types || [])].includes("Files");
+addEventListener("dragenter", e => { if (hasFile(e)) { depth++; document.body.classList.add("over"); } });
+addEventListener("dragleave", e => { if (hasFile(e) && --depth <= 0) { depth = 0; document.body.classList.remove("over"); } });
+addEventListener("dragover", e => { if (hasFile(e)) e.preventDefault(); });
+addEventListener("drop", e => { if (!hasFile(e)) return; e.preventDefault(); depth = 0; document.body.classList.remove("over"); if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); });
+addEventListener("paste", e => { const f = e.clipboardData?.files[0]; if (f) openFile(f); });
+
+const kindOf = f => /^(image|video|audio)\//.exec(f.type)?.[1] || (/\.(jpe?g|png|webp|avif|bmp|tiff?)$/i.test(f.name) ? "image" : /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name) ? "video" : /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/i.test(f.name) ? "audio" : "");
+const back = `<nav class="bar" aria-label="Scan"><button type="button" class="pill" id="back">${ICON.left}<span>All posts</span></button><span class="sp"></span>`;
+async function judge(body, path) {
+  let r;
+  try { r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Veritas-Token": TOKEN }, body }); }
+  catch { throw Error("VERITAS is not running. Start it again, then scan the file."); }
+  const d = await r.json(); if (!r.ok) throw Error(d.error); return d;
+}
+async function drawScan() {
+  const f = waiting, me = ++job; waiting = null;
+  if (ownUrl) { URL.revokeObjectURL(ownUrl); ownUrl = null; }
+  if (!f) {
+    $("case").innerHTML = `${back}</nav><section class="drop"><h1 class="verdict" tabindex="-1">Drop a picture or video here</h1>
+      <p>You can also paste a picture, or choose a file. It is checked on this computer, never uploaded or saved.</p>
+      <button type="button" class="act" id="choose">Choose a file</button><p id="ready"></p></section>`;
+    const s = await fetch("/api/scan").then(r => r.json()).catch(() => null);
+    if (s && !s.ready && me === job && $("ready")) $("ready").textContent = s.why;
+    return;
+  }
+  const kind = kindOf(f), url = ownUrl = URL.createObjectURL(f);
+  const media = kind === "image" ? `<img class="own" src="${url}" alt="The picture you opened">` : kind === "video" ? `<video id="own" src="${url}" controls playsinline></video>` : kind === "audio" ? `<audio src="${url}" controls></audio>` : "";
+  $("case").innerHTML = `${back}<button type="button" class="pill" id="choose">Scan another file</button></nav>
+    <div class="case"><div class="left">${media ? `<div class="exhibit">${media}</div>` : ""}<div class="plaque"><p class="post">${esc(f.name)}</p><p class="who">${f.size < 1e6 ? Math.ceil(f.size / 1e3) + " KB" : (f.size / 1e6).toFixed(1) + " MB"}. Checked on this computer only.</p></div></div>
+    <div class="plaque main" id="result" aria-live="polite"><h1 class="verdict" tabindex="-1" style="max-width:none;color:var(--ink)">Checking</h1><div class="work"><i id="work"></i></div><p class="fine" id="doing">Looking at the ${kind === "image" ? "picture" : kind || "file"}</p></div></div>`;
+  const alive = () => me === job && openId === "scan", show = html => { if (alive()) $("result").innerHTML = html; };
+  const step = (x, t) => { if (alive() && $("work")) { $("work").style.transform = `scaleX(${x})`; $("doing").textContent = t; } };
+  const head = (v, lane, name, lead) => `<h1 class="verdict fresh c-${LANE[lane]}" tabindex="-1" style="max-width:none">${mark(v, lane).replace("corner", "").replace("halo", "")}<span>${name}</span></h1><p class="lead">${lead}</p>`;
+  const limits = t => `<details><summary>How far to trust this</summary>${t.map(x => `<p class="fine">${x}</p>`).join("")}</details>`;
+  try {
+    if (kind === "image") {
+      if (f.size > 40 * 2 ** 20) throw Error("This picture is too big. Use one under 40 MB.");
+      step(.6, "Comparing it with what cameras and AI tools leave behind");
+      const d = await judge(f, "/api/scan"), says = d.notes.some(n => n.ai), lv = says ? "ai" : d.level;
+      const pos = s => Math.max(2, Math.min(98, 50 + 50 * Math.tanh((s - d.limits[1]) / 6)));
+      show({ ai: head(says ? "FAKE" : "LIKELY_FAKE", "flag", says ? "Made with AI" : "Looks AI-made", says ? d.level === "ai" ? "The file itself says so, and the picture has the patterns AI tools leave behind." : "The file itself says so, although the picture alone did not give it away. Anyone can edit this information." : "The picture has the fine patterns that AI tools leave behind."),
+             unsure: d.graphic ? head("UNCERTAIN", "review", "Not sure", "This looks like a screenshot or a graphic, and VERITAS can only judge photos reliably. If it shows a photo, scan the original picture instead.") : head("UNCERTAIN", "review", "Not sure", "It has faint signs of AI, but some genuine photos do too. Look for the original source before you share it."),
+             real: head("AUTHENTIC", "clear", "No sign of AI", "The picture looks like one a camera took. This does not prove the story told about it is true.") }[lv]
+        + (d.graphic && !says ? "" : `<div class="scale" style="--a:${pos(d.limits[0])}%;--b:${pos(d.limits[1])}%" role="img" aria-label="Detector score ${d.score}. Above ${d.limits[1]} looks AI-made."><i style="left:${pos(d.score)}%"></i></div><div class="ends"><span>Like a camera photo</span><span>Like AI</span></div>`) + `
+        <h2>What the file says</h2><ul class="why">${d.notes.map(n => `<li>${esc(n.text)}</li>`).join("")}</ul>`
+        + limits(["In testing, about 1 in 100 genuine photos was wrongly called AI-made.", "It caught about 96% of pictures from five AI generators it had never seen. It is weaker on very old generators and on pictures that were reposted many times.",
+                  "It judges the whole picture. It was not tested on a small edit inside a real photo, on drawings. Most screenshots are recognised and marked “Not sure”, but some slip through and can be wrongly called AI-made.", `Detector score ${d.score}, picture size ${d.width} × ${d.height}.`]));
+    } else if (kind === "video") {
+      const { at, cuts } = await frames(url, (i, n) => step(i / n, `Checking moment ${Math.min(i + 1, n)} of ${n}`), alive);
+      if (!alive()) return;
+      const ok = cuts.filter(Boolean), n = ok.length, ai = ok.filter(c => c.level === "ai").length, odd = ok.filter(c => c.level !== "real").length;
+      if (!n) throw Error("Every moment checked was blank or too small to judge.");
+      const lv = ai >= 2 && ai >= n * .5 ? "ai" : ai >= 2 ? "part" : ai || odd >= n * .5 ? "unsure" : "real";
+      show({ ai: head("LIKELY_FAKE", "flag", "Looks AI-made", `${ai} of the ${n} moments checked look like AI.`),
+             part: head("LIKELY_FAKE", "flag", "Partly AI-made", `${ai} of the ${n} moments checked look like AI. The red bars show where.`),
+             unsure: head("UNCERTAIN", "review", "Not sure", "Some moments look slightly unusual, but not enough to say it is AI."),
+             real: head("AUTHENTIC", "clear", "No sign of AI", `None of the ${n} moments checked look like AI. This does not rule out a face swap or a changed voice.`) }[lv]
+        + `<div class="cuts">${cuts.map((c, i) => `<button type="button" class="${c ? c.level : "none"}" data-at="${at[i]}" aria-label="Go to ${clock(at[i])}: ${c ? { ai: "looks like AI", unsure: "not sure", real: "no sign of AI" }[c.level] : "could not be judged"}"></button>`).join("")}</div><div class="ends"><span>Start</span><span>Select a bar to see that moment</span><span>End</span></div>`
+        + limits(["Each bar is one still moment. Movement and sound are not checked, so this can miss face swaps, lip-sync and cloned voices.", "The video limit was set on pictures turned into compressed clips: none of 70 genuine ones were flagged. It has not been tested on clips from AI video tools such as Sora or Veo, so treat it as a first look."]));
+    } else if (kind === "audio") {
+      show(head("UNCERTAIN", "watch", "Can’t judge yet", "VERITAS has no detector for real voices yet. Its built-in one only understands the simulated feed, and would often be wrong about a real recording.") + `<p class="fine">Pictures and videos can be scanned now.</p>`);
+    } else throw Error("VERITAS can scan pictures and videos. This is a different kind of file.");
+  } catch (e) { show(`<h1 class="verdict" tabindex="-1" style="max-width:none;color:var(--ink)">Not scanned</h1><p class="lead">${esc(e.message)}</p>`); }
+}
+/* The browser already knows how to open videos, so it picks the moments and VERITAS judges each one as a picture. */
+async function frames(url, tell, alive) {
+  const v = Object.assign(document.createElement("video"), { muted: true, preload: "auto", playsInline: true }), no = () => Error("This browser cannot open this video. Save it as an MP4 (H.264) and try again.");
+  const wait = (ev, go2) => new Promise((ok, bad) => { const t = setTimeout(() => bad(no()), 15000); v.addEventListener(ev, () => { clearTimeout(t); ok(); }, { once: true }); v.addEventListener("error", () => { clearTimeout(t); bad(no()); }, { once: true }); go2(); });
+  try {
+    await wait("loadeddata", () => { v.src = url; });
+    if (v.duration === Infinity) await wait("durationchange", () => { v.currentTime = 1e7; });      // recordings made in a browser
+    if (!v.videoWidth || !(v.duration > 0)) throw no();
+    const n = Math.max(4, Math.min(16, Math.ceil(v.duration * 2))), at = Array.from({ length: n }, (_, i) => v.duration * (i + .5) / n), cuts = [];
+    const k = Math.min(1, 1024 / Math.min(v.videoWidth, v.videoHeight)), c = Object.assign(document.createElement("canvas"), { width: Math.round(v.videoWidth * k), height: Math.round(v.videoHeight * k) }), g = c.getContext("2d");
+    for (let i = 0; i < n && alive(); i++) {
+      tell(i, n);
+      await wait("seeked", () => { v.currentTime = at[i]; });
+      g.drawImage(v, 0, 0, c.width, c.height);
+      const b = Uint8Array.from(atob(c.toDataURL("image/jpeg", .96).split(",")[1]), x => x.charCodeAt(0));      // toBlob waits for an idle page, about a second each time
+      try { cuts.push(await judge(b, "/api/scan/frame")); } catch (e) { if (/flat colour/.test(e.message)) cuts.push(null); else throw e; }
+    }
+    return { at, cuts };
+  } finally { v.removeAttribute("src"); v.load(); }
+}
+
+/* Picture frames and sound share one clock, so they cannot drift apart. */
+let audio = null;
+function makePlayer(d) {
+  const root = $("case"), btn = root.querySelector(".play"), tracks = root.querySelector(".tracks"), knob = root.querySelector(".knob"),
+    time = root.querySelector(".time"), needle = root.querySelector(".needle"), canvas = root.querySelector("canvas"), g = canvas?.getContext("2d"), N = d.seconds;
+  let at = 0, until = N, started = 0, src = null, raf = 0, on = false, dead = false, buffer = null, sheet = null;
+  const now = () => on ? Math.min(until, at + audio.currentTime - started) : at;
+  function paint() {
+    const t = now();
+    knob.style.left = 100 * t / N + "%"; if (needle) needle.style.left = 100 * t / N + "%";
+    time.textContent = `${t.toFixed(1)} / ${N.toFixed(1)} s`; tracks.setAttribute("aria-valuenow", t.toFixed(1));
+    if (g && sheet) { const k = Math.min(Math.round(N * 25) - 1, Math.floor(t * 25 + 1e-6)), s = sheet.width / 10; g.drawImage(sheet, k % 10 * s, Math.floor(k / 10) * s, s, s, 0, 0, 64, 64); }
+  }
+  function loop() { paint(); if (on) now() >= until ? halt() : raf = requestAnimationFrame(loop); }
+  function halt() { at = now(); on = false; cancelAnimationFrame(raf); try { src?.stop(); } catch {} src = null; btn.innerHTML = ICON.play; btn.setAttribute("aria-label", "Play"); paint(); }
+  async function play(a, b = N) {
+    audio ??= new AudioContext();
+    if (on) halt();
+    at = a ?? (at >= N - .05 ? 0 : at); until = Math.min(b, N);
+    await audio.resume(); await ready;
+    if (dead || on) return;
+    if (buffer) { src = audio.createBufferSource(); src.buffer = buffer; src.connect(audio.destination); src.start(0, at, until - at); }
+    started = audio.currentTime; on = true; btn.innerHTML = ICON.pause; btn.setAttribute("aria-label", "Pause"); loop();
+  }
+  function seek(t) { if (on) halt(); at = Math.max(0, Math.min(N, t)); paint(); }
+  const ready = fetch(`/media/${d.id}.wav`).then(r => r.ok ? r.arrayBuffer() : null).then(async raw => { if (raw) buffer = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(raw); }).catch(() => {});
+  if (g) { const im = new Image(); im.onload = () => { sheet = im; paint(); }; im.src = `/media/${d.id}.frames.png`; }
+  btn.onclick = e => { e.stopPropagation(); on ? halt() : play(); };
+  const point = e => { const r = tracks.getBoundingClientRect(); seek(N * (e.clientX - r.left) / r.width); };
+  tracks.onpointerdown = e => { tracks.setPointerCapture(e.pointerId); point(e); };
+  tracks.onpointermove = e => { if (tracks.hasPointerCapture(e.pointerId)) point(e); };
+  tracks.onkeydown = e => { const k = { ArrowLeft: -.1, ArrowRight: .1 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); seek(now() + k); } };
+  paint();
+  return { play, seek, toggle: () => on ? halt() : play(), stop: () => { dead = true; halt(); } };
+}
+
+addEventListener("keydown", e => {
+  if (!openId || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") go("");
+  else if (e.key === "ArrowRight") $("next")?.click();
+  else if (e.key === "ArrowLeft") document.querySelector('[aria-label="Previous post"]')?.click();
+  else if (e.key === " " && player && !e.target.closest("button,summary")) { e.preventDefault(); player.toggle(); }
+});
+$("home").onclick = () => go("");
+
+/* ---------------------------------------------------------------- the moving wall */
+(function wall() {
+  const c = $("wall"), gl = c.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" }), b = $("still");
+  let still = calm.matches; try { still = JSON.parse(localStorage.getItem("veritas-still")) ?? still; } catch {}
+  if (!gl) { c.remove(); b.remove(); return; }          // the plain blue gradient stays
+  const make = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, make(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}"));
+  gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision highp float; uniform vec2 size; uniform float t;
+    float band(float x, float w){ return smoothstep(.5 - w, .5 + w, .5 + .5 * sin(x)); }
+    void main(){
+      vec2 p = gl_FragCoord.xy / 620. / (size.y / SCREEN);
+      vec2 q = p * 1.15;                                  // fold the surface over itself, like ink on water
+      q += .62 * vec2(sin(q.y * 1.7 + t * .31), cos(q.x * 1.5 - t * .27));
+      q += .38 * vec2(sin(q.y * 2.9 - t * .23 + 1.7), cos(q.x * 2.6 + t * .29));
+      q += .19 * vec2(sin(q.y * 5.3 + t * .37), cos(q.x * 4.9 - t * .33 + .6));
+      float h = q.x * 1.1 + q.y * 1.7, w = .09;
+      vec3 dark = vec3(.035, .105, .29), blue = vec3(.09, .33, .78), light = vec3(.56, .79, .98);
+      vec3 col = mix(dark, blue, band(h * 3.1, .30));
+      col = mix(col, light, band(h * 3.1 + 1.25 + .7 * sin(q.x * 2.), .16) * smoothstep(.15, .95, .5 + .5 * sin(h * 1.1 + q.x)) * .92);
+      col = mix(col, dark, smoothstep(.965, .995, sin(h * 9.3)) * .55);      // fine dark veins
+      col += .05 * sin(h * 6.2 + 1.);
+      gl_FragColor = vec4(col, 1.);
+    }`.replace("SCREEN", "res").replace("uniform float t;", "uniform float t; uniform float res;")));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { c.remove(); b.remove(); return; }
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, "p"); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const u = n => gl.getUniformLocation(prog, n), uSize = u("size"), uT = u("t"), uRes = u("res");
+  let t = 40, last = 0;
+  function draw() {
+    const k = Math.min(1, 1280 / innerWidth), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
+    gl.uniform2f(uSize, w, h); gl.uniform1f(uRes, innerHeight); gl.uniform1f(uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function step(now) {
+    if (still) return;
+    if (now - last > 30) { t += Math.min(.1, (now - last) / 1000); last = now; draw(); }      // about 30 a second is enough for slow movement
+    requestAnimationFrame(step);
+  }
+  const label = () => { b.innerHTML = still ? ICON.play : ICON.pause; b.setAttribute("aria-label", b.title = still ? "Move the background" : "Hold the background still"); };
+  b.onclick = () => { still = !still; label(); try { localStorage.setItem("veritas-still", still); } catch {} if (!still) requestAnimationFrame(step); };
+  addEventListener("resize", draw);
+  c.addEventListener("webglcontextlost", () => { still = true; c.remove(); b.remove(); });
+  label(); draw(); requestAnimationFrame(step);
+})();
+
+/* ---------------------------------------------------------------- live updates */
+async function poll() {
+  try {
+    const s = await (await fetch("/api/posts")).json();
+    if (run && s.run !== run) return location.reload();
+    run = s.run; lost = false;
+    const over = s.total && s.posts.length >= s.total;
+    $("status").textContent = over ? "Feed finished" : `Live, ${clock(s.now)}`;
+    $("progress").style.transform = `scaleX(${s.posts.length / Math.max(1, s.total)})`;
+    const alarm = s.drift?.alarm;
+    $("banner").hidden = !alarm;
+    if (alarm) $("banner").textContent = `The feed has changed: ${s.drift.reasons.join("; ")}. Verdicts may be less reliable, so check for a new kind of fake.`;
+    if (s.rev !== rev && !busy) {
+      rev = s.rev; posts = s.posts; byId = new Map(posts.map(p => [p.id, p]));
+      if (!openId) drawTable();
+    }
+  } catch {
+    if (!lost) { lost = true; $("status").textContent = "Disconnected"; $("banner").hidden = false; $("banner").textContent = "VERITAS is not running. Start run_demo.py again and this page will reconnect."; }
+  }
+}
+(async function start() { await poll(); drawTable(); route(); for (;;) { await new Promise(r => setTimeout(r, 1000)); await poll(); } })();
 </script>
 </body>
 </html>

@@ -21,6 +21,16 @@ The first `evaluate.py` run builds the training bank: about an hour on six cores
 
 `run_demo.py --llm` lets Claude rephrase the explanations. This is optional and needs `pip install anthropic` and credentials. The agent then checks that every sentence cites evidence that exists, and falls back to the template if one doesn't. The LLM never decides the verdict.
 
+## Scan your own pictures and videos (optional)
+
+Press "Scan a file" on the page, or drop or paste a file. Everything stays on your computer: nothing is saved or sent anywhere.
+
+This uses a separate model trained on real photos (`../real_photo_kit`), because the agent's own detectors only know the simulated feed. It needs PyTorch (`py -m pip install torch`) and the two files `veritas_real.pt` and `results.json` in `real_photo_kit/results`, or another folder given with `--real-model`. Without them the rest of VERITAS works as before. The model was trained partly on non-commercial data, so treat it as non-commercial.
+
+- **Pictures:** it caught 95.6% of 2,228 pictures from five AI generators it had never seen, and wrongly flagged about 1 in 100 genuine photos. It is weak on older generators such as ADM (23 to 63%). Small edits and drawings are untested. Most screenshots are marked "Not sure".
+- **Videos:** up to 16 moments are judged as pictures. Movement and sound are not checked, and it has not been tested on clips from AI video tools.
+- **Voices:** not supported yet, and the page says so.
+
 ## How it works
 
 | Stage | File | What it does |
@@ -37,7 +47,7 @@ The first `evaluate.py` run builds the training bank: about an hour on six cores
 | Safeguards | `veritas/agent.py` | Stress test (artefact evidence must survive a harmless re-save before it can accuse), drift alarm (binomial test on live review and novelty rates), input guard (size and validity limits). |
 | Explanation | `veritas/explain.py` | Every sentence cites an evidence ID with a locator (frame, timestamp, region, case ID, manifest). Measurements are compared against authentic reference ranges. |
 | Triage | `veritas/agent.py` | Priority = p(fake) × harm of the topic × reach × coordination boost. Near-duplicate posts collapse into one card. |
-| Dashboard | `run_demo.py`, `veritas/static/dashboard.html` | A priority queue, a human-review lane, a drift banner, and an evidence and trace view per item. Local-only, Host-checked, security headers; reviewer decisions need a per-run token and are logged, never applied automatically. |
+| Dashboard | `run_demo.py`, `veritas/static/dashboard.html` | A gallery wall: posts appear as framed pictures on a slowly moving blue background (it can be paused) the moment they are published, each marked fake, likely fake, not sure, labelled, on watch or looks real. The fake view is ranked by urgency with copies stacked. Opening a post plays the video or voice note, shows the suspicious part in red, lists the reasons, and records a reviewer's decision. "How it decided" has the score breakdown, stress test and every check with its time. A banner appears on feed drift or a lost connection. One file, no outside scripts or fonts, works on a phone and by keyboard. Local-only, Host-checked, security headers; decisions need a per-run token and are logged, never applied automatically. |
 | Scenario tests | `tests/run_scenarios.py` | 1,300 generated cases with exact expected outcomes: cropped, mirrored and re-encoded re-uploads, doctored-copy traps, trusted-account attacks, the obvious AI signals (watermarks, logos, metadata, Content Credentials, known-fake reposts, chatbot leftovers) and the classic false-alarm traps. |
 | Audit and integrity | `veritas/security.py`, `verify_audit.py` | Hash-chained, HMAC-signed decision log; HMAC-signed model file. |
 
