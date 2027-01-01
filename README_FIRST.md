@@ -27,6 +27,7 @@ The secret signing keys and feature caches are not in the repository. Running `e
 | `verify_audit.py` | Proves a decision log has not been edited |
 | `tests/run_scenarios.py` | 1,300 scenario tests, each with an exact expected outcome |
 | `tests/edge_cases.py` | 39 families of hard cases: debunks, AI top-10 lists, film edits, partial fakes, new generators, odd files |
+| `tests/voice_scan.py` | Checks everything around the optional voice scanner, without its large model |
 | `tests/check_search.py` | Checks that the fast searches match brute force exactly |
 | `veritas/agent.py` | Watcher, facts-first tool planner, stress test, automatic labels, watch lane, drift alarm, signed audit log |
 | `veritas/tools.py` | Detection tools: Content Credentials, invisible and visible watermarks, AI metadata, newsroom camera fingerprint, reverse-image search, image, voice and video forensics, context and claim checks |
@@ -40,6 +41,7 @@ The secret signing keys and feature caches are not in the repository. Running `e
 | `veritas/security.py` | Key handling, model signing, audit-log verification |
 | `veritas/static/dashboard.html` | The dashboard page |
 | `veritas/realmedia.py` | Checks your own photos and videos with the real-photo model |
+| `veritas/realvoice.py` | Checks your own voice recordings with an optional, separately downloaded model |
 | `veritas/realfeed.py`, `real_feed_prepare.py` | Optional feed of real and AI-made files |
 | `results/metrics.json` | Every number of the latest evaluation |
 | `results/scenario_results.json`, `results/scenario_log.txt` | Scenario test results (1,300 of 1,300 pass) |
