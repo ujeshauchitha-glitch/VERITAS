@@ -8,7 +8,7 @@ Everything here is synthetic: a fictional city, fictional accounts, procedurally
 
 ```powershell
 py -3.14 evaluate.py      # builds train/calibration/test feeds, trains + calibrates, writes results/
-py -3.14 run_demo.py      # watches a FRESH random feed; open http://localhost:8765
+py -3.14 run_demo.py      # open http://localhost:8765 and press Run simulated feed (--autostart skips the button)
 py -3.14 verify_audit.py results/audit_log_<seed>.jsonl   # proves the decision log was not edited
 py -3.14 tests/run_scenarios.py   # 1,300 scenario tests with exact expected outcomes
 py -3.14 tests/check_search.py    # the fast searches give the same answers as comparing with everything
@@ -23,12 +23,14 @@ The first `evaluate.py` run builds the training bank: about an hour on six cores
 
 ## Scan your own pictures and videos (optional)
 
-Press "Scan a file" on the page, or drop or paste a file. Everything stays on your computer: nothing is saved or sent anywhere.
+Press **Check a file** on the page, or drop or paste a file. Everything stays on your computer: nothing is saved or sent anywhere.
 
 This uses a separate model trained on real photos (`../real_photo_kit`), because the agent's own detectors only know the simulated feed. It needs PyTorch (`py -m pip install torch`) and the two files `veritas_real.pt` and `results.json` in `real_photo_kit/results`, or another folder given with `--real-model`. Without them the rest of VERITAS works as before. The model was trained partly on non-commercial data, so treat it as non-commercial.
 
-- **Pictures:** it caught 95.6% of 2,228 pictures from five AI generators it had never seen, and wrongly flagged about 1 in 100 genuine photos. It is weak on older generators such as ADM (23 to 63%). Small edits and drawings are untested. Most screenshots are marked "Not sure".
-- **Videos:** up to 16 moments are judged as pictures. Movement and sound are not checked, and it has not been tested on clips from AI video tools.
+- **Pictures:** on 108 openly licensed files from Wikimedia Commons, it flagged 41 of 48 AI pictures and said "Not sure" about the other 7. It flagged none of 60 genuine photos, but said "Not sure" about 25. This is a small check, not an accuracy figure: some of the AI pictures had been used while adjusting the scanner's rules, and 13 unsuitable files (screenshots, logos, pictures that may show real people) were left out by hand.
+- **People:** not reliable. The model was not trained on genuine photos of people, so do not rely on it for portraits.
+- The [exam results in the kit](../real_photo_kit/results/README.md) measure the model alone. The scanner adds cautious rules on top (close-ups must agree, screenshots are held back), so those numbers do not apply to it.
+- **Videos:** up to 16 moments are judged as pictures. Movement and sound are not checked. Of 11 AI videos it flagged 6, was unsure about 1 and missed 4. None of 8 genuine videos was flagged.
 - **Voices:** not supported yet, and the page says so.
 
 ## How it works
@@ -47,7 +49,8 @@ This uses a separate model trained on real photos (`../real_photo_kit`), because
 | Safeguards | `veritas/agent.py` | Stress test (artefact evidence must survive a harmless re-save before it can accuse), drift alarm (binomial test on live review and novelty rates), input guard (size and validity limits). |
 | Explanation | `veritas/explain.py` | Every sentence cites an evidence ID with a locator (frame, timestamp, region, case ID, manifest). Measurements are compared against authentic reference ranges. |
 | Triage | `veritas/agent.py` | Priority = p(fake) × harm of the topic × reach × coordination boost. Near-duplicate posts collapse into one card. |
-| Dashboard | `run_demo.py`, `veritas/static/dashboard.html` | A gallery wall: posts appear as framed pictures on a slowly moving blue background (it can be paused) the moment they are published, each marked fake, likely fake, not sure, labelled, on watch or looks real. The fake view is ranked by urgency with copies stacked. Opening a post plays the video or voice note, shows the suspicious part in red, lists the reasons, and records a reviewer's decision. "How it decided" has the score breakdown, stress test and every check with its time. A banner appears on feed drift or a lost connection. One file, no outside scripts or fonts, works on a phone and by keyboard. Local-only, Host-checked, security headers; decisions need a per-run token and are logged, never applied automatically. |
+| Dashboard | `run_demo.py`, `veritas/static/` | **Run simulated feed** starts the agent on a feed it has never seen. **See it think** replays one post at a time from the agent's own log: each check, its finding, its time and how far it pushed the verdict. **Every post, and why** lists all results with their evidence. When the feed ends, the simulator's answer key opens and marks every result; the page and the agent cannot see it before that. Running again makes a new feed. **Check a file** takes your own photo or video and stays on this computer; voice recordings cannot be judged there yet. |
+| Real-media feed | `veritas/realfeed.py`, `real_feed_prepare.py` | Optional. `run_demo.py --real-feed FOLDER` adds the button **Run real photos and videos**: a chance mix of 40 genuine and AI-made files from the folder, each inside a made-up post and judged live by the real-photo model. Every measurement is shown. The detector never sees the answer; the page shows it afterwards, mistakes included. The folder needs `credits.json` (file, kind, truth, title, author, licence, page; `skip` leaves a file out). Media is not in this repository. |
 | Scenario tests | `tests/run_scenarios.py` | 1,300 generated cases with exact expected outcomes: cropped, mirrored and re-encoded re-uploads, doctored-copy traps, trusted-account attacks, the obvious AI signals (watermarks, logos, metadata, Content Credentials, known-fake reposts, chatbot leftovers) and the classic false-alarm traps. |
 | Audit and integrity | `veritas/security.py`, `verify_audit.py` | Hash-chained, HMAC-signed decision log; HMAC-signed model file. |
 

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import threading
+import time
 
 import numpy as np
 from PIL import Image, ImageStat
@@ -20,7 +21,9 @@ KIT = os.path.normpath(os.path.join(HERE, "..", "..", "real_photo_kit"))
 Image.init()
 FORMATS = [f for f in ("JPEG", "PNG", "WEBP", "AVIF", "BMP", "TIFF") if f in Image.OPEN]     # the JPEG reader also opens phone "MPO" files
 MAX_PIXELS, MIN_SIDE = 80_000_000, 200
-SCREEN = 0.25                    # share of perfectly flat 8 x 8 blocks above which it is probably a screenshot or graphic
+SCREEN = 0.25                    # share of perfectly flat 8 x 8 blocks above which it could be a screenshot or graphic
+TEXT, PLAIN, SURE = 0.2, 3.0, 5.0   # for those: most text-like blocks allowed, and the scores needed without and with text
+SECTIONS = 0.0                   # score the middle one of five close-up sections must reach before a picture is called AI
 GENERATORS = ("midjourney", "stable diffusion", "dall-e", "dall·e", "dalle", "firefly", "imagen", "comfyui", "automatic1111",
               "novelai", "invokeai", "flux", "ideogram", "leonardo.ai", "gpt-4o", "openai", "recraft", "seedream")
 AI_SOURCE = (b"trainedAlgorithmicMedia", b"compositeWithTrainedAlgorithmicMedia")
@@ -58,16 +61,23 @@ class RealDetector:
         net.load_state_dict({k: v.float() for k, v in torch.load(self.weights, weights_only=True, map_location="cpu").items()})
         self.kit, self.torch, self.net = kit, torch, net.eval()
 
-    def score(self, im: Image.Image) -> float:
-        """Higher means more like AI. The picture is prepared exactly as the training and exam pictures were."""
+    def _scores(self, views) -> list[float]:
         with self.lock:
             if self.net is None:
                 self._load()
-            if min(im.size) > 1024:
-                k = 1024 / min(im.size)
-                im = im.resize((round(im.width * k), round(im.height * k)), Image.BICUBIC)
             with self.torch.inference_mode():
-                return float(self.net(self.kit.tensor(self.kit.view_test(im, False, 0))[None])[0])
+                return [float(x) for x in self.net(self.torch.stack([self.kit.tensor(self.kit.view_test(v, False, 0)) for v in views]))]
+
+    def score(self, im: Image.Image) -> float:
+        """Higher means more like AI. The picture is prepared exactly as the training and exam pictures were."""
+        return self._scores([_shrink(im)])[0]
+
+    def sections(self, im: Image.Image) -> float:
+        """The middle score of five overlapping close-ups: the corners and the centre."""
+        im = _shrink(im)
+        s = int(min(im.size) * 0.6)
+        at = [(int((im.width - s) * x), int((im.height - s) * y)) for x, y in ((0, 0), (1, 0), (0.5, 0.5), (0, 1), (1, 1))]
+        return sorted(self._scores([im.crop((x, y, x + s, y + s)) for x, y in at]))[2]
 
     def limits(self, frame: bool):
         """Video compression pushes genuine frames up a little, so a frame has to clear a higher bar: in a test on 70 genuine
@@ -80,23 +90,60 @@ class RealDetector:
         im, notes, size = open_picture(raw)
         if max(ImageStat.Stat(im.resize((64, 64))).stddev) < 3:
             raise CannotScan("This picture is almost one flat colour, so there is nothing to measure.")
+        steps, began = [], time.perf_counter()
+
+        def did(check, **k):
+            nonlocal began
+            steps.append(dict(check=check, ms=round(1000 * (time.perf_counter() - began), 1), **k))
+            began = time.perf_counter()
+
+        did("file", ai=any(n["ai"] for n in notes))
         s, (low, high) = self.score(im), self.limits(frame)
+        did("whole", score=round(s, 2))
         level = "ai" if s > high else "unsure" if s > low else "real"
-        # The model learned from photos and calls most screenshots AI. Say "not sure" instead of accusing them.
-        graphic = level != "real" and flat_share(im, frame) > SCREEN
-        if graphic:
+        # The model learned from photos and calls over half of screenshots AI. So a picture with large plain areas is only
+        # called AI on stronger evidence: a clear score and little text, or a very high score. Otherwise say "not sure".
+        flat = flat_share(im, frame) if level != "real" else None
+        graphic = flat is not None and flat > SCREEN and not (s > SURE or s > PLAIN and text_share(im) < TEXT)
+        did("graphic", flat=None if flat is None else round(flat, 3), found=graphic)
+        # A soft, blurred background makes genuine portraits look AI-made as a whole. Close up, they still look genuine.
+        close = self.sections(im) if level == "ai" and not graphic else None
+        doubt = close is not None and close <= SECTIONS
+        did("close", score=None if close is None else round(close, 2), found=doubt)
+        if graphic or doubt:
             level = "unsure"
-        out = dict(score=round(s, 2), level=level, graphic=graphic, limits=[round(low, 2), round(high, 2)], width=size[0], height=size[1])
-        return out if frame else dict(out, notes=notes)
+        out = dict(score=round(s, 2), level=level, graphic=graphic, doubt=doubt, limits=[round(low, 2), round(high, 2)], width=size[0], height=size[1])
+        return out if frame else dict(out, notes=notes, steps=steps)
+
+
+def _shrink(im):
+    k = 1024 / min(im.size)
+    return im if k >= 1 else im.resize((round(im.width * k), round(im.height * k)), Image.BICUBIC)
+
+
+def _blocks(im):
+    k = min(1.0, 1024 / min(im.size))
+    a = np.asarray(im.convert("L").resize((round(im.width * k), round(im.height * k)), Image.BICUBIC), np.float32)
+    h, w = a.shape[0] // 8, a.shape[1] // 8
+    return a[:h * 8, :w * 8].reshape(h, 8, w, 8)
+
+
+def text_share(im) -> float:
+    """Share of the busy 8 x 8 blocks that look like text or interface: one even colour with something of strong contrast on
+    it. Median 60% in screenshots, 6% in AI pictures with plain backgrounds, 2% in such photos."""
+    b = _blocks(im).transpose(0, 2, 1, 3).reshape(-1, 64)
+    b = np.round(b[b.std(1) >= 1])
+    if not len(b):
+        return 1.0
+    v = np.sort(b, 1)
+    even = np.max([(np.abs(b - v[:, i:i + 1]) <= 1).mean(1) for i in range(0, 64, 4)], axis=0)
+    return float(((even > 0.35) & (np.ptp(b, axis=1) > 60)).mean())
 
 
 def flat_share(im, frame: bool = False) -> float:
     """Share of the picture with no texture at all. Camera noise makes this rare in photos (median 0.5%); in a test,
     the screenshots had a median of 45%. Black bars beside a video do not count."""
-    k = min(1.0, 1024 / min(im.size))
-    a = np.asarray(im.convert("L").resize((round(im.width * k), round(im.height * k)), Image.BICUBIC), np.float32)
-    h, w = a.shape[0] // 8, a.shape[1] // 8
-    b = a[:h * 8, :w * 8].reshape(h, 8, w, 8)
+    b = _blocks(im)
     flat, black = b.std((1, 3)) < 1, b.mean((1, 3)) < 18
     return float((flat & ~black).sum() / max(1, (~black).sum())) if frame else float(flat.mean())
 

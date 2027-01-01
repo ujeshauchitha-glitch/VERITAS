@@ -6,7 +6,7 @@ Built for the CyberPeace Foundation ISR Innovation Hackathon, Problem Statement 
 
 VERITAS watches a simulated feed of social, messaging and video posts. It checks images, audio, video and text, then marks each post as authentic, fake, labelled (for example "AI, openly disclosed"), or needing a human. It runs offline on an ordinary laptop with Python, NumPy and Pillow, and needs no GPU.
 
-> All results come from a simulated test bed that we built ourselves. They do not measure real-world accuracy.
+> The results below come from a simulated test bed that we built ourselves. They do not measure real-world accuracy. Checks on real files are [listed separately](#real-photos-and-videos).
 
 ## How it works
 
@@ -64,7 +64,7 @@ py -3.14 evaluate.py
 py -3.14 run_demo.py
 ```
 
-Then open <http://localhost:8765>.
+Then open <http://localhost:8765> and press **Run simulated feed**. You can watch each check as it happens, open any post for its evidence, and compare every verdict with the answer key when the feed ends.
 
 Run `evaluate.py` first: it trains the model and signs it with a key made on your machine, and the demo refuses a model it cannot verify. The first run builds the training bank and takes about an hour on six cores; it can be stopped and resumed. Later runs take about two minutes. It keeps about 2 GB in `cache/`.
 
@@ -76,12 +76,28 @@ py -3.14 tests/check_search.py
 py -3.14 tests/edge_cases.py
 ```
 
+## Real photos and videos
+
+**Check a file** on the page tests your own photo or video with a separate model, trained on real photos and AI pictures and included in this repository. It needs PyTorch (`py -3.14 -m pip install torch`); everything else works without it. Files stay on your computer.
+
+In a small check on 127 openly licensed files it flagged no genuine file, but it was often unsure and missed some AI videos:
+
+| | Right | Not sure | Wrong |
+|---|---|---|---|
+| AI pictures (48) | 41 | 7 | 0 |
+| Genuine photos (60) | 35 | 25 | 0 |
+| AI videos (11) | 6 | 1 | 4 |
+| Genuine videos (8) | 8 | 0 | 0 |
+
+This is not an accuracy figure: the set is small, some of its AI pictures had been used while adjusting the rules, and 13 unsuitable files were left out by hand. **It is not reliable on photos of people**, and it cannot judge real voices. [More details](prototype/README.md#scan-your-own-pictures-and-videos-optional).
+
 ## What's in the repo
 
 | Path | Contents |
 |---|---|
 | [prototype/](prototype/) | The working system, its tests and results |
 | [prototype/README.md](prototype/README.md) | Technical details of every stage |
+| [real_photo_kit/](real_photo_kit/) | The real-photo model, its training kit and exam results |
 | [Submission/](Submission/) | Abstracts and technical design (PDF) |
 | [Reference/](Reference/) | The hackathon problem statements |
 | [README_FIRST.md](README_FIRST.md) | File-by-file guide |
@@ -94,6 +110,6 @@ The PDFs in `Submission/` describe an earlier version, so some of their numbers 
 - **A perfect cover still helps a fake.** If every fake picture came from a trusted account with harmless text and no direct proof, 13 of 679 would be cleared.
 - **Short partial fakes from trusted accounts** are often only watched, not flagged. In the edge-case suite, 3 of 24 one-second face swaps were flagged and none cleared.
 - **Reading captions is rule-based.** On new wording, written after the rules, it understood 25 of 34 captions (74%). Sarcasm and vague captions need a person.
-- **Real media is untested.** The forensic checks are tuned to our simulator and would need retraining on real photos, audio and video.
+- **Real media is at an early stage.** The feed's own forensic checks are tuned to our simulator. Real photos and videos go to a separate model, which is unreliable on people, checks only still frames of videos, and does not cover voices.
 - **Claim checking is narrow.** It only knows the facts in its own verified store.
 - **A missing watermark proves nothing.** It never counts as evidence that a post is real.

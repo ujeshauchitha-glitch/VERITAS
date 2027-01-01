@@ -25,18 +25,22 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from veritas.agent import Agent, Watcher
-from veritas.feedsim import FPS, SR, generate_feed
+from veritas.feedsim import FPS, SR, VERIFIED_FACTS, generate_feed
 from veritas.fusion import Fusion
+from veritas.realfeed import RealFeed
 from veritas.realmedia import CannotScan, RealDetector
 from veritas.security import audit_key, load_verified_model
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATE = dict(cases={}, order=[], watcher=None, feedback=[], agent=None, reviewed={}, rev=0, scanner=None)
+STATE = dict(cases={}, order=[], watcher=None, feedback=[], agent=None, reviewed={}, rev=0, scanner=None, real=None,
+             start=None, phase="ready", feed=0, items=[], has_real=False)          # phase: ready, running, preparing
 TOKEN = secrets.token_urlsafe(24)          # per-run token: only the page we served can post reviewer decisions
 ID_RE = re.compile(r"^[a-z]{2}\d+-\d{4}$")
 MAX_SCAN = 40 * 2**20                       # largest picture a person can open on the page
 RUN_ID = secrets.token_hex(6)               # lets an open page notice that the demo was restarted
+REAL_RE = re.compile(r"^/media/(rm\d+-\d{4})\.(file|thumb\.png|\d{1,2})$")
 MEDIA_RE = re.compile(r"^/media/([a-z]{2}\d+-\d{4})\.(png|thumb\.png|frames\.png|sound\.png|wav)$")
+STATIC = {"/static/still.webp": "image/webp"}
 DECISIONS = {"confirm_fake", "mark_authentic"}
 SEC_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
                "Cross-Origin-Resource-Policy": "same-origin",
@@ -176,20 +180,39 @@ def state_json():
                 drift=ag.drift.status() if ag else {})
 
 
+def fact_of(c):
+    """Which official fact the post contradicts ("F6"), if any. The page uses it to find the landmark in the city."""
+    return next((e["where"][5:] for e in c.explanation["evidence"] if e["supports_fake"] and e["where"].startswith("fact F")), None)
+
+
+def spent(c):
+    """Milliseconds from seeing the post to the verdict."""
+    return next((t["ms"] for t in c.trace if t["tool"] == "calibrated_fusion"), 0)
+
+
 def posts_json():
     """Every post so far, newest last, in the short form the light table needs."""
+    if f := STATE["real"]:
+        rev = STATE["rev"]
+        return dict(run=RUN_ID, mode="real", has_real=True, feed=STATE["feed"], phase=STATE["phase"], rev=rev, now=f.now, total=f.total, posts=[f.short(f.posts[i], STATE["reviewed"].get(i)) for i in list(f.order)],
+                    facts={}, drift={}, tally=f.tally())
     w, ag, rev = STATE["watcher"], STATE["agent"], STATE["rev"]
+    done = bool(w and STATE["phase"] == "running" and len(STATE["order"]) >= w.total)      # the answer key stays closed until every post is judged
     posts = []
     for c in [STATE["cases"][i] for i in list(STATE["order"])]:
         it = c.item
         posts.append(dict(id=it.id, media=it.media_kind, verdict=c.verdict, lane=c.lane, text=it.text[:140], ts=round(it.ts),
-                          platform=it.platform, group=c.campaign_key, priority=c.priority,
-                          reviewed=STATE["reviewed"].get(it.id)))
-    return dict(run=RUN_ID, rev=rev, now=round(w.sim_now if w else 0), total=w.total if w else 0, posts=posts,
-                drift=ag.drift.status() if ag else {})
+                          platform=it.platform, group=c.campaign_key, priority=c.priority, fact=fact_of(c),
+                          reach=int(it.reach), who=it.account.handle, age=it.account.age_days,
+                          push={k: round(v, 2) for k, v in c.decision["group_contrib"].items()}, ms=spent(c),
+                          truth=it.truth["label"] if done else None, reviewed=STATE["reviewed"].get(it.id)))
+    return dict(run=RUN_ID, mode="sim", has_real=STATE["has_real"], feed=STATE["feed"], phase=STATE["phase"], rev=rev, now=round(w.sim_now if w else 0), total=len(STATE["items"]), posts=posts,
+                facts={f["id"]: f["text"] for f in VERIFIED_FACTS}, drift=ag.drift.status() if ag else {})
 
 
 def case_json(cid):
+    if f := STATE["real"]:
+        return f.full(f.posts[cid], STATE["reviewed"].get(cid)) if cid in f.posts else None
     c = STATE["cases"].get(cid)
     if not c:
         return None
@@ -207,6 +230,10 @@ def case_json(cid):
              reviewed=STATE["reviewed"].get(cid),
              siblings=[s.item.id for s in list(STATE["cases"].values()) if s.campaign_key == c.campaign_key][:20])
     return d
+
+
+class Server(ThreadingHTTPServer):
+    request_queue_size = 512        # the default of 5 turns connections away when the page loads many pictures at once
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -238,6 +265,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "veritas", "static", "dashboard.html"), encoding="utf-8") as fh:
                 return self._send(200, fh.read().replace("__TOKEN__", TOKEN), "text/html; charset=utf-8")
+        if path in STATIC:
+            with open(os.path.join(HERE, "veritas", path[1:]), "rb") as fh:
+                return self._send(200, fh.read(), STATIC[path])
         if path == "/api/scan":
             return self._send(200, {"ready": not STATE["scanner"].why, "why": STATE["scanner"].why})
         if path == "/api/posts":
@@ -248,12 +278,36 @@ class Handler(BaseHTTPRequestHandler):
             cid = path.rsplit("/", 1)[1]
             d = case_json(cid) if ID_RE.match(cid) else None
             return self._send(200 if d else 404, d or {"error": "not found"})
+        m = REAL_RE.match(path) if STATE["real"] else None
+        if m:
+            out = STATE["real"].media(m[1], m[2])
+            return self._file(*out) if out else self._send(404, {"error": "no media"})
         m = MEDIA_RE.match(path)
         if m:
             c = STATE["cases"].get(m[1])
             out = media_file(c, m[2]) if c else None
             return self._send(200, *out) if out else self._send(404, {"error": "no media"})
         self._send(404, {"error": "not found"})
+
+    def _file(self, data, ctype):
+        """A file from the real-media folder. Answers byte ranges, which browsers need to jump around in a video."""
+        if isinstance(data, str):
+            with open(data, "rb") as fh:
+                data = fh.read()
+        n, m = len(data), re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        a, b = (int(m[1]), min(int(m[2] or n - 1), n - 1)) if m else (0, n - 1)
+        if a > b:
+            return self._send(416, {"error": "bad range"})
+        self.send_response(206 if m else 200)
+        for k, v in {"Content-Type": ctype, "Content-Length": b - a + 1, "Accept-Ranges": "bytes", "Cache-Control": "no-store", **SEC_HEADERS}.items():
+            self.send_header(k, str(v))
+        if m:
+            self.send_header("Content-Range", f"bytes {a}-{b}/{n}")
+        self.end_headers()
+        try:
+            self.wfile.write(data[a:b + 1])
+        except ConnectionError:                      # the browser stopped loading the video
+            pass
 
     def _scan(self, frame):
         """Judge one picture the person opened on the page. It is read into memory, measured and forgotten."""
@@ -280,6 +334,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path in ("/api/scan", "/api/scan/frame"):
             return self._scan(path.endswith("frame"))
+        if path in ("/api/start", "/api/start/real"):
+            if not secrets.compare_digest(self.headers.get("X-Veritas-Token", ""), TOKEN):
+                return self._send(403, {"error": "VERITAS was restarted. Reload the page and try again."})
+            STATE["start"](path.endswith("real"))
+            return self._send(200, {"phase": STATE["phase"]})
         if path != "/api/feedback":
             return self._send(404, {"error": "not found"})
         if not secrets.compare_digest(self.headers.get("X-Veritas-Token", ""), TOKEN):
@@ -297,9 +356,10 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "bad json"})
         cid, dec = d.get("id"), d.get("decision")
-        if not (isinstance(cid, str) and ID_RE.match(cid) and cid in STATE["cases"] and dec in DECISIONS):
+        cases = {i: p["verdict"] for i, p in list(STATE["real"].posts.items())} if STATE["real"] else {i: c.verdict for i, c in list(STATE["cases"].items())}
+        if not (isinstance(cid, str) and ID_RE.match(cid) and cid in cases and dec in DECISIONS):
             return self._send(400, {"error": "unknown case or decision"})
-        rec = dict(id=cid, decision=dec, model_verdict=STATE["cases"][cid].verdict, at=time.time())
+        rec = dict(id=cid, decision=dec, model_verdict=cases[cid], at=time.time())
         STATE["feedback"].append(rec)
         STATE["reviewed"][cid] = dec
         STATE["rev"] += 1
@@ -308,17 +368,26 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
 
+START = threading.Lock()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=None, help="feed seed (default: random, i.e. a fresh feed)")
     ap.add_argument("--n", type=int, default=250)
     ap.add_argument("--speed", type=float, default=25.0, help="simulated seconds per real second")
+    ap.add_argument("--autostart", action="store_true", help="start the feed at once instead of waiting for the Run button")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--llm", action="store_true", help="let Claude rephrase explanations (citations validated)")
     ap.add_argument("--real-model", help="folder with veritas_real.pt and results.json, for scanning your own files")
+    ap.add_argument("--real-feed", help="folder of real and AI-made media with credits.json: adds a second Run button for them")
+    ap.add_argument("--gap", type=float, default=2.5, help="seconds between posts in the real-media feed")
     a = ap.parse_args()
     STATE["scanner"] = RealDetector(a.real_model)
     print("Scanning your own files: " + (STATE["scanner"].why or "ready"))
+    if a.real_feed:
+        STATE["has_real"] = not STATE["scanner"].why and os.path.isfile(os.path.join(a.real_feed, "credits.json"))
+        print("Real photos and videos: " + ("ready" if STATE["has_real"] else "not available, check the folder and the real-photo model"))
     mpath = os.path.join(HERE, "models", "fusion.json")
     if not os.path.exists(mpath):
         sys.exit("models/fusion.json missing: run `py -3.15 evaluate.py` first.")
@@ -326,15 +395,16 @@ def main():
         fusion = Fusion.from_json(load_verified_model(mpath))
     except ValueError as e:
         sys.exit(f"Refusing to start: {e}. Re-run evaluate.py to produce a signed model.")
-    seed = a.seed if a.seed is not None else random.randint(1000, 9999)
-    print(f"Generating fresh simulated feed (seed {seed}, {a.n} posts, includes unseen fake types)...")
-    items, index = generate_feed(seed, a.n, "test")
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-    log_path = os.path.join(HERE, "results", f"audit_log_{seed}.jsonl")
-    open(log_path, "w").close()                  # one hash chain per run
-    agent = Agent(fusion, index, audit_path=log_path, llm=a.llm,
-                  audit_key=audit_key())
-    STATE["agent"] = agent
+
+    def prepare(seed):
+        """A new feed and a new agent that has never seen it. Nothing is judged until the feed is started."""
+        print(f"Generating fresh simulated feed (seed {seed}, {a.n} posts, includes unseen fake types)...", flush=True)
+        items, index = generate_feed(seed, a.n, "test")
+        log_path = os.path.join(HERE, "results", f"audit_log_{seed}.jsonl")
+        open(log_path, "w").close()              # one hash chain per run
+        agent = Agent(fusion, index, audit_path=log_path, llm=a.llm, audit_key=audit_key())
+        STATE.update(agent=agent, items=items, watcher=None, cases={}, order=[], reviewed={}, feed=STATE["feed"] + 1, rev=STATE["rev"] + 1, phase="ready")
 
     def on_case(c):
         new = c.item.id not in STATE["cases"]        # a re-scored watched post replaces its earlier case
@@ -343,17 +413,57 @@ def main():
             STATE["order"].append(c.item.id)
         STATE["rev"] += 1
 
-    w = Watcher(agent, items, speed=a.speed, on_case=on_case)
-    STATE["watcher"] = w
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
+    def watch():
+        STATE["watcher"] = w = Watcher(STATE["agent"], STATE["items"], speed=a.speed, on_case=on_case)
+        w.start()
+        STATE["phase"] = "running"
+
+    def again():
+        prepare(random.randint(1000, 9999))
+        watch()
+
+    def start(real=False):
+        """The two Run buttons. Starting one feed stops the other. Running the simulated feed a second time makes a new one."""
+        with START:
+            w, f = STATE["watcher"], STATE["real"]
+            if STATE["phase"] == "preparing" or real and not STATE["has_real"]:
+                return
+            if real:
+                if f and f.is_alive():
+                    return
+                if w:
+                    w.stop_flag = True
+                new = RealFeed(a.real_feed, STATE["scanner"], random.randint(1000, 9999), a.gap, changed)
+                STATE.update(real=new, feed=STATE["feed"] + 1, rev=STATE["rev"] + 1, phase="running", reviewed={})
+                return new.start()
+            if f:
+                f.stop_flag = True
+            elif w and w.is_alive():
+                return
+            STATE.update(real=None, feed=STATE["feed"] + 1, rev=STATE["rev"] + 1, reviewed={})
+            if w is None:
+                return watch()
+            w.stop_flag = True
+            STATE.update(phase="preparing", cases={}, order=[], watcher=None)
+            threading.Thread(target=again, daemon=True).start()
+
+    def changed():
+        STATE["rev"] += 1
+
+    STATE["start"] = start
+    prepare(a.seed if a.seed is not None else random.randint(1000, 9999))
+    srv = Server(("127.0.0.1", a.port), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print(f"Dashboard: http://localhost:{a.port}   (Ctrl+C to stop)")
-    w.start()
+    print(f"Dashboard: http://localhost:{a.port}   Press Run simulated feed to begin.   (Ctrl+C to stop)", flush=True)
+    if a.autostart:
+        start()
     try:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        w.stop_flag = True
+        for t in (STATE["watcher"], STATE["real"]):
+            if t:
+                t.stop_flag = True
         srv.shutdown()
 
 

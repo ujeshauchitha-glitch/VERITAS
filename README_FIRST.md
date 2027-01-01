@@ -39,6 +39,8 @@ The secret signing keys and feature caches are not in the repository. Running `e
 | `veritas/common.py` | Shared signal-processing, watermark, text and signing helpers |
 | `veritas/security.py` | Key handling, model signing, audit-log verification |
 | `veritas/static/dashboard.html` | The dashboard page |
+| `veritas/realmedia.py` | Checks your own photos and videos with the real-photo model |
+| `veritas/realfeed.py`, `real_feed_prepare.py` | Optional feed of real and AI-made files |
 | `results/metrics.json` | Every number of the latest evaluation |
 | `results/scenario_results.json`, `results/scenario_log.txt` | Scenario test results (1,300 of 1,300 pass) |
 | `results/sample_explanations.json` | Example verdicts with their evidence |
