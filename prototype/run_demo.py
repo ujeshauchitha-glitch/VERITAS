@@ -43,7 +43,9 @@ MAX_VOICE = MAX_SECONDS * VOICE_SR * 2      # longest recording, as 16-bit sampl
 RUN_ID = secrets.token_hex(6)               # lets an open page notice that the demo was restarted
 REAL_RE = re.compile(r"^/media/(rm\d+-\d{4})\.(file|thumb\.png|\d{1,2})$")
 MEDIA_RE = re.compile(r"^/media/([a-z]{2}\d+-\d{4})\.(png|thumb\.png|frames\.png|sound\.png|wav)$")
-STATIC = {"/static/still.webp": "image/webp"}
+STATIC = {"/static/still.webp": "image/webp", "/static/newsfeed.js": "text/javascript; charset=utf-8", "/static/newsfeed.css": "text/css; charset=utf-8",
+          "/static/feed/VERITAS-feed.json": "application/json; charset=utf-8"}
+NEWS_RE = re.compile(r"/static/feed/images/vt-[0-9a-f]{10}\.(jpg|png)")          # the news feed's pictures
 DECISIONS = {"confirm_fake", "mark_authentic"}
 SEC_HEADERS = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
                "Cross-Origin-Resource-Policy": "same-origin",
@@ -268,9 +270,13 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             with open(os.path.join(HERE, "veritas", "static", "dashboard.html"), encoding="utf-8") as fh:
                 return self._send(200, fh.read().replace("__TOKEN__", TOKEN), "text/html; charset=utf-8")
-        if path in STATIC:
-            with open(os.path.join(HERE, "veritas", path[1:]), "rb") as fh:
-                return self._send(200, fh.read(), STATIC[path])
+        m = NEWS_RE.fullmatch(path)
+        if path in STATIC or m:
+            try:
+                with open(os.path.join(HERE, "veritas", path[1:]), "rb") as fh:
+                    return self._send(200, fh.read(), STATIC.get(path) or ("image/png" if m[1] == "png" else "image/jpeg"))
+            except FileNotFoundError:
+                return self._send(404, {"error": "not found"})
         if path == "/api/scan":
             s, v = STATE["scanner"], STATE["voice"]
             return self._send(200, {"ready": not s.why, "why": s.why, "voice": {"ready": not v.why, "why": v.why}})

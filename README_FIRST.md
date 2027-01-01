@@ -40,6 +40,7 @@ The secret signing keys and feature caches are not in the repository. Running `e
 | `veritas/common.py` | Shared signal-processing, watermark, text and signing helpers |
 | `veritas/security.py` | Key handling, model signing, audit-log verification |
 | `veritas/static/dashboard.html` | The dashboard page |
+| `veritas/static/newsfeed.js`, `newsfeed.css`, `feed/` | The news feed on the front page: its script, styles, 150 supplied stories and their pictures |
 | `veritas/realmedia.py` | Checks your own photos and videos with the real-photo model |
 | `veritas/realvoice.py` | Checks your own voice recordings with an optional, separately downloaded model |
 | `veritas/realfeed.py`, `real_feed_prepare.py` | Optional feed of real and AI-made files |
