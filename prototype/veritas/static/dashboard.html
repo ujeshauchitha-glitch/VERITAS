@@ -400,19 +400,15 @@ async function drawScan() {
   const alive = () => me === job && openId === "scan", show = html => { if (alive()) $("result").innerHTML = html; };
   const tell = t => { if (alive() && $("doing")) $("doing").textContent = t; };
   const head = (share, lane, name, lead) => `<div class="verdict">${ring(share, lane)}<div><h1 tabindex="-1" class="c-${LANE[lane]}">${name}</h1><p>${lead}</p></div></div>`;
-  const limits = t => `<details><summary>How far to trust this</summary>${t.map(x => `<p class="fine">${x}</p>`).join("")}</details>`;
+  const found = (points, note) => `<h2>What VERITAS found</h2><ul class="why">${points.map(p => `<li><b>${esc(p.title)}</b><span>${esc(p.text)}</span></li>`).join("")}</ul><p class="fine">${esc(note)}</p>`;
   try {
     if (kind === "video" && await soundOnly(url)) { if (!alive()) return; kind = "audio"; $("own").outerHTML = sound; }      // WhatsApp saves voice notes as .mp4
     if (kind === "image") {
       if (f.size > 40 * 2 ** 20) throw Error("This photo is too big. Use one under 40 MB.");
       tell("Comparing it with what cameras and AI tools leave behind");
-      const d = await judge(f, "/api/scan"), says = d.notes.some(n => n.ai), pattern = d.score > d.limits[1] && !d.graphic && !d.doubt, lv = says ? "ai" : d.level, fill = .5 + .5 * Math.tanh((d.score - d.limits[1]) / 6), share = says ? 1 : Math.max(.02, Math.min(1, fill));
-      show({ ai: head(share, "flag", says ? "Made with AI" : "Looks AI-made", d.mark ? "Google’s Gemini star is visible in the corner. Google adds it to pictures its AI makes or edits." : says ? pattern ? "The file itself says so, and the photo has the patterns AI tools leave behind." : "The file itself says so, although the picture alone did not give it away. Anyone can edit this information." : "It has the fine patterns that AI tools leave behind."),
-             unsure: head(share, "review", "Not sure", d.graphic ? "This looks like a screenshot or a graphic, and VERITAS can only judge photos reliably. If it shows a photo, check the original instead." : d.doubt ? "As a whole it looks a little like AI, but close up it looks more like a genuine photo. Blurred backgrounds can cause this." : "It has faint signs of AI, but some genuine photos do too. Look for the original source before you share it."),
-             real: head(share, "clear", "No sign of AI", "It looks like a photo a camera took. This does not prove the story told about it is true.") }[lv]
-        + `<h2>What the file says</h2><ul class="why">${d.notes.map(n => `<li><span>${esc(n.text)}</span></li>`).join("")}</ul>`
-        + limits(["It is not reliable on photos of people yet, because it was not trained on genuine ones. Treat those results as a hint only.", "On 43 AI pictures it had never seen, it called 33 AI-made, was not sure about 9 and missed 1. Professional photos with a soft, blurred background can confuse it. It then says “Not sure”, but it can still be wrong.",
-                  "It judges the whole picture. It was not tested on a small edit inside a real photo or on drawings. Most screenshots are recognised and marked “Not sure”, but some slip through and can be wrongly called AI-made.", `The ring shows how close the picture is to AI patterns. It is not a probability. Detector score ${d.score}; above ${d.limits[1]} looks AI-made. Picture size ${d.width} × ${d.height}.`]));
+      const d = await judge(f, "/api/scan"), says = d.notes.some(n => n.ai), a = d.analysis;
+      const [lane, name] = { ai: ["flag", says ? "Made with AI" : "Looks AI-made"], unsure: ["review", "Not sure"], real: ["clear", "No sign of AI"] }[d.level];
+      show(head(says ? 1 : d.share, lane, name, esc(a.lead)) + found(a.points, a.note));
     } else if (kind === "video") {
       const { at, cuts, shots } = await frames(url, (i, n) => tell(`Checking moment ${Math.min(i + 1, n)} of ${n}`), alive);
       if (!alive()) return shots.forEach(u => URL.revokeObjectURL(u));
@@ -426,13 +422,33 @@ async function drawScan() {
              part: head(share, "flag", "Partly AI-made", `${ai} of the ${n} moments checked look like AI. They are marked red under the video.`),
              unsure: head(share, "review", "Not sure", "Some moments look slightly unusual, but not enough to say it is AI."),
              real: head(share, "clear", "No sign of AI", `None of the ${n} moments checked look like AI. This does not rule out a face swap or a changed voice.`) }[lv]
-        + limits(["Each frame under the video is one still moment. Movement and sound are not checked, so this can miss face swaps, lip-sync and cloned voices.", "The video limit was set on pictures turned into compressed clips: none of 70 genuine ones were flagged. It has not been tested on clips from AI video tools such as Sora or Veo, so treat it as a first look."]));
+        + found(...onVideo(at, cuts)));
     } else if (kind === "audio") {
       const voice = (await fetch("/api/scan").then(r => r.json()).catch(() => null))?.voice;
-      if (voice?.ready) return show(await drawVoice(f, url, tell, head, limits, alive));
+      if (voice?.ready) return show(await drawVoice(f, url, tell, head, found, alive));
       show(head(0, "watch", "Can’t judge yet", "VERITAS has no detector for real voices yet. Its built-in one only understands the simulated feed, and would often be wrong about a real recording. Photos and videos can be checked now."));
     } else throw Error("VERITAS can check photos, videos and voice recordings. This is a different kind of file.");
   } catch (e) { show(head(0, "watch", e.heard ? "Can’t judge" : "Not checked", esc(e.message))); }
+}
+/* A video's moments in words: every number was measured on this video. */
+function onVideo(at, cuts) {
+  const mark = s => at[at.length - 1] < 60 ? `${s.toFixed(1)} s` : clock(s);
+  const ok = cuts.map((c, i) => c && { ...c, at: at[i] }).filter(Boolean), by = [...ok].sort((a, b) => b.score - a.score), top = by[0], low = by[by.length - 1], need = top.limits[1], times = l => { const t = ok.filter(c => c.level === l).map(c => mark(c.at)); return t.length ? `${t.length} at ${t.join(", ")}` : "none"; };
+  const points = [{ title: "Moment by moment", text: `Of ${ok.length} moments: looks like AI, ${times("ai")}. Not sure, ${times("unsure")}. No sign of AI, ${times("real")}.` },
+    { title: "Strongest signs of AI", text: `At ${mark(top.at)}, with a score of ${top.score.toFixed(2)}. A video moment needs ${need.toFixed(2)} to look AI-made, so this one ${top.score > need ? "passes" : `falls short by ${(need - top.score).toFixed(2)}`}.` },
+    { title: "How steady it is", text: top.score - low.score < 2 ? `The moments agree: every score is between ${low.score.toFixed(2)} and ${top.score.toFixed(2)}.` : `The moments differ: scores run from ${low.score.toFixed(2)} at ${mark(low.at)} to ${top.score.toFixed(2)} at ${mark(top.at)}. A cut, a caption or an edited part can cause that, so look at both.` }];
+  const plain = ok.filter(c => c.graphic).length, blank = cuts.length - ok.length;
+  if (plain) points.push({ title: "Plain areas", text: `${plain} of ${ok.length} moments looked like a screenshot or a graphic, so VERITAS was more careful there.` });
+  if (blank) points.push({ title: "Left out", text: `${blank} of ${cuts.length} moments could not be judged, because the picture was blank.` });
+  return [points, "Only these still moments were checked, not movement or sound."];
+}
+/* The same for a recording. Here a low score means AI. */
+function onVoice(d) {
+  const by = [...d.sections].sort((a, b) => a.score - b.score), worst = by[0], best = by[by.length - 1], n = by.length, count = l => by.filter(c => c.level === l).length, [ai, real] = d.limits;
+  const points = [{ title: "The whole recording", text: `It scored ${d.score.toFixed(2)} over ${d.seconds} seconds. Below ${ai.toFixed(2)} looks AI-made and above ${real.toFixed(2)} sounds like a person.` },
+    { title: "Section by section", text: `Of ${n} ${n === 1 ? "section" : "sections"}, ${count("ai")} looked like AI, ${count("unsure")} ${count("unsure") === 1 ? "was" : "were"} unclear and ${count("real")} sounded like a person.` }];
+  if (n > 1) points.push({ title: "Where to listen", text: `The part most like AI starts at ${clock(worst.start)} (${worst.score.toFixed(2)}). The most natural part starts at ${clock(best.start)} (${best.score.toFixed(2)}).` });
+  return [points, { ai: "It is made for speech, so do not rely on this for singing, music or a voice played through a speaker.", unsure: "Noise, music or a voice played through a speaker can also cause this.", real: "ElevenLabs voices and voices recorded again with a phone often got past it in testing." }[d.level] + " Voice model: AASIST4 by lab260, for non-commercial use."];
 }
 const kindOf = f => /^(image|video|audio)\//.exec(f.type)?.[1] || (/\.(jpe?g|png|webp|avif|bmp|tiff?)$/i.test(f.name) ? "image" : /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name) ? "video" : /\.(mp3|wav|m4a|ogg|opus|flac|aac)$/i.test(f.name) ? "audio" : "");
 async function judge(body, path) {
@@ -450,7 +466,7 @@ function soundOnly(url) {
 }
 const lengthOf = url => new Promise(ok => { const a = Object.assign(document.createElement("audio"), { preload: "metadata" }), t = setTimeout(() => ok(0), 8000), end = () => { clearTimeout(t); ok(isFinite(a.duration) ? a.duration : 0); }; a.addEventListener("loadedmetadata", end, { once: true }); a.addEventListener("error", end, { once: true }); a.src = url; });
 /* The browser opens the recording and turns it into 16 kHz mono sound. VERITAS judges it in overlapping 4-second sections. */
-async function drawVoice(f, url, tell, head, limits, alive) {
+async function drawVoice(f, url, tell, head, found, alive) {
   const long = () => Error("This recording is too long. Use one under 5 minutes."), secs = await lengthOf(url);
   if (secs > 300) throw long();
   if (f.size > (secs ? 120 : 20) * 2 ** 20) throw Error("This recording is too big to open. Save it as an MP3 and try again.");      // no length given: keep it small, it is opened whole
@@ -473,9 +489,7 @@ async function drawVoice(f, url, tell, head, limits, alive) {
            unsure: head(share, "review", "Not sure", d.part ? "Only some parts look AI-made. They are marked red under the player. Background noise can cause this too, so listen to them yourself." : "It is too close to call. Heavy compression can hide an AI voice, so ask for the original recording, or call the person on a number you already know."),
            real: head(share, "clear", "No sign of AI", "It sounds like a person speaking, but the best AI voices can pass too. This does not prove who it is, or that what they say is true.") }[d.level]
     + `<p class="fine">Each bar under the player is about 4 seconds. Select one to play from there.</p>`
-    + limits(["This is a small first test. It caught all 23 clips made with four free AI voice tools. Squeezed like a voice note, it caught 20 and marked the other 3 “Not sure”.", "None of 20 real recordings was called AI. They came from only 5 people, which is too few to promise that it never happens.",
-              "ElevenLabs voices often get past it. Of 7 original files it called 1 AI, marked 5 “Not sure” and missed 1. At phone-call quality it missed 4. It missed all 7 clips that had been recorded again with a phone. OpenAI and other paid tools are not tested yet.",
-              "It is made for speech. Do not rely on it for singing, music, a voice played through a speaker, or a recording where only part is fake.", `The ring shows how close the voice is to AI patterns. It is not a probability. Detector score ${d.score}; below ${d.limits[0]} looks AI-made. The model is AASIST4 by lab260, for non-commercial use.`]);
+    + found(...onVoice(d));
 }
 /* The browser already knows how to open videos, so it picks the moments and VERITAS judges each one as a picture. */
 async function frames(url, tell, alive) {

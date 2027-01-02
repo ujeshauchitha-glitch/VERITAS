@@ -1,0 +1,6 @@
+data/
+send_back/
+.venv/
+__pycache__/
+own_pictures/*/*
+!own_pictures/*/README.txt

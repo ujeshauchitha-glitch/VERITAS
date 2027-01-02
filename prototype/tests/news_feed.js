@@ -1,7 +1,7 @@
 /* Checks the news feed's rules and its queue, without a page. Run by tests/news_feed.py, or: node tests/news_feed.js */
 "use strict";
 const fs = require("fs"), path = require("path"), dir = path.join(__dirname, "..", "veritas", "static");
-const { inspect, byline, hostOf, stepAt, Replay, STEPS, DEMO } = require(path.join(dir, "newsfeed.js"));
+const { inspect, shuffle, byline, hostOf, stepAt, Replay, STEPS, DEMO } = require(path.join(dir, "newsfeed.js"));
 const data = JSON.parse(fs.readFileSync(path.join(dir, "feed", "VERITAS-feed.json"), "utf8"));
 let bad = 0;
 const check = (name, ok) => { bad += !ok; console.log((ok ? "ok    " : "FAIL  ") + name); };
@@ -27,6 +27,14 @@ for (const [name, s] of Object.entries({
 check("no headline: needs review", result(change(linked, { headline: "" })) === "review" && inspect(change(linked, { headline: "" })).gaps.join() === "headline");
 check("a picture without a credit is noted but does not change the label", result(change(linked, { image: {} })) === "linked" && result(change(demo, { image: undefined })) === "demo" && inspect(change(demo, { image: {} })).credit.length === 5);
 check("only secure addresses count", hostOf("https://WWW.BBC.co.uk/x") === "www.bbc.co.uk" && hostOf("http://a.b") === "" && hostOf("nonsense") === "" && hostOf(null) === "");
+
+// the order on the page
+const ids = list => list.map(s => s.id).join(), given = ids(data.stories), orders = Array.from({ length: 20 }, () => shuffle(data.stories));
+check("every shuffle holds the same 150 stories, once each", orders.every(x => x.length === 150 && new Set(x).size === 150 && x.every(s => data.stories.includes(s))));
+check("20 shuffles give 20 different orders", new Set(orders.map(ids)).size === 20 && !orders.some(x => ids(x) === given));
+check("the supplied list itself is not changed", ids(data.stories) === given);
+const first = [0, 0, 0, 0, 0]; for (let i = 0; i < 50000; i++) first[shuffle([0, 1, 2, 3, 4])[0]]++;
+check("every story is equally likely to come first", first.every(n => Math.abs(n - 10000) < 600));
 
 // the queue
 check("the four steps start at 0, 0.6, 1.3 and 2.0 seconds", [0, 599, 600, 1299, 1300, 1999, 2000, 2399, 2400].map(stepAt).join("") === "001122333" && STEPS.length === 4);

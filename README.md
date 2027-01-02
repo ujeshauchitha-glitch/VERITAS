@@ -81,16 +81,17 @@ py -3.14 tests/news_feed.py
 
 **Check a file** on the page tests your own photo or video with a separate model, trained on real photos and AI pictures and included in this repository. It needs PyTorch (`py -3.14 -m pip install torch`); everything else works without it. Files stay on your computer.
 
-In a small check on 127 openly licensed files it flagged no genuine file, but it was often unsure and missed some AI videos:
+In its final exam, on pictures it was never trained on, the model alone gave these answers:
 
-| | Right | Not sure | Wrong |
+| | Called AI | Not sure | No sign of AI |
 |---|---|---|---|
-| AI pictures (48) | 41 | 7 | 0 |
-| Genuine photos (60) | 35 | 25 | 0 |
-| AI videos (11) | 6 | 1 | 4 |
-| Genuine videos (8) | 8 | 0 | 0 |
+| Genuine pictures (8,713) | **1.5%** | 4.1% | 94.4% |
+| Genuine pictures with people (1,613) | 2.0% | 5.1% | 92.9% |
+| AI, from generators it never trained on (6,916) | **90.2%** | 5.5% | 4.3% |
+| AI, posted on Reddit (1,000) | 60.0% | 15.1% | 24.9% |
+| AI, from news and social media (597) | 37.7% | 20.3% | 42.0% |
 
-This is not an accuracy figure: the set is small, some of its AI pictures had been used while adjusting the rules, and 13 unsuitable files were left out by hand. **It is not reliable on photos of people**, and it cannot judge voices.
+It misses many AI pictures from the news, so "No sign of AI" is not proof. The page adds cautious rules on top, so its own numbers differ a little. This version has not been tested on whole videos yet. [Full results](real_photo_kit_v2/results/README.md), including the comparison with version 1.
 
 **Voice recordings** are optional and need [one more download](prototype/README.md#voice-recordings): a ready-made model that we did not train, for non-commercial use only. In a small test it called none of 20 real recordings AI and caught all 23 clips from four free AI voice tools. It is often unsure about ElevenLabs voices, and it missed all 7 that were recorded again with a phone. [More details](prototype/README.md#scan-your-own-pictures-and-videos-optional).
 
@@ -100,7 +101,8 @@ This is not an accuracy figure: the set is small, some of its AI pictures had be
 |---|---|
 | [prototype/](prototype/) | The working system, its tests and results |
 | [prototype/README.md](prototype/README.md) | Technical details of every stage |
-| [real_photo_kit/](real_photo_kit/) | The real-photo model, its training kit and exam results |
+| [real_photo_kit_v2/](real_photo_kit_v2/) | The real-photo model in use, its training kit and exam results |
+| [real_photo_kit/](real_photo_kit/) | Version 1 of the same |
 | [Submission/](Submission/) | Abstracts and technical design (PDF) |
 | [Reference/](Reference/) | The hackathon problem statements |
 | [README_FIRST.md](README_FIRST.md) | File-by-file guide |
@@ -113,6 +115,6 @@ The PDFs in `Submission/` describe an earlier version, so some of their numbers 
 - **A perfect cover still helps a fake.** If every fake picture came from a trusted account with harmless text and no direct proof, 13 of 679 would be cleared.
 - **Short partial fakes from trusted accounts** are often only watched, not flagged. In the edge-case suite, 3 of 24 one-second face swaps were flagged and none cleared.
 - **Reading captions is rule-based.** On new wording, written after the rules, it understood 25 of 34 captions (74%). Sarcasm and vague captions need a person.
-- **Real media is at an early stage.** The feed's own forensic checks are tuned to our simulator. Real photos and videos go to a separate model, which is unreliable on people, and checks only still frames of videos. Voice recordings need a separate download, and the best AI voices can still pass.
+- **Real media is at an early stage.** The feed's own forensic checks are tuned to our simulator. Real photos and videos go to a separate model, which misses many AI pictures from the news and checks only still frames of videos. Voice recordings need a separate download, and the best AI voices can still pass.
 - **Claim checking is narrow.** It only knows the facts in its own verified store.
 - **A missing watermark proves nothing.** It never counts as evidence that a post is real.

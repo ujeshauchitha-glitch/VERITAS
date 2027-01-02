@@ -79,8 +79,7 @@ class RealFeed(threading.Thread):
                 with open(self.path(p["credit"]["file"]), "rb") as fh:
                     d = self.detector.scan(fh.read())
                 says = any(n["ai"] for n in d["notes"])
-                level, near = ("ai" if says else d["level"]), (d["score"] - d["limits"][1]) / 6
-                share = 1.0 if says else min(1.0, max(0.02, 0.5 + 0.5 * near / (1 + abs(near))))
+                level, share = ("ai", 1.0) if says else (d["level"], d["share"])
                 out = dict(level=level, share=share, says=says, mark=d["mark"], score=d["score"], limit=d["limits"][1], graphic=d["graphic"], doubt=d["doubt"], steps=d["steps"], notes=[n["text"] for n in d["notes"]])
             else:
                 for f in self.frames(p):

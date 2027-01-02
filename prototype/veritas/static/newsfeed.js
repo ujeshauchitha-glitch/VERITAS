@@ -15,6 +15,12 @@ function hostOf(url) {
   try { const u = new URL(url); return u.protocol === "https:" ? u.hostname.toLowerCase() : ""; } catch { return ""; }
 }
 const belongs = (host, publisher) => (SOURCES.get(publisher) || []).some(d => host === d || host.endsWith("." + d));
+/* the same stories in a random order, every order equally likely; the supplied list is left as it is */
+function shuffle(list, random = Math.random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 const short = publisher => String(publisher).replace(/^The /, "");
 
 /* What the record says and whether it hangs together. A picture problem is kept apart: it never changes the result. */
@@ -253,7 +259,7 @@ function mount({ root, url, calm, changed = () => {} }) {
     try {
       const at = await fetch(url); if (!at.ok) throw 0;
       const data = await at.json();
-      rows = data.stories.map(build);                        // the reserves stay in the file: not listed, counted or offered in a filter
+      rows = shuffle(data.stories).map(build);               // a new order on every page load. The reserves stay in the file: not listed, counted or offered in a filter
       replay = new Replay(rows.length, i => rows[i].picture !== "waiting");
       list.replaceChildren(...rows.map(r => r.el)); bar.setAttribute("aria-valuemax", rows.length);
       note.hidden = true; paint(); sift(); if (wanted) start();
@@ -265,9 +271,9 @@ function mount({ root, url, calm, changed = () => {} }) {
     start() { clear(); start(); },
     show(yes) { here = yes; if (yes) { paint(); wake(); } else sleep(); },        // called when another view opens or closes
     stop() { sleep(); replay.reset(); for (const [who, what, fn] of on) who.removeEventListener(what, fn, { capture: what === "scroll" }); },
-    get phase() { return replay.phase; }, get size() { return rows.length; }, get fictional() { return rows.filter(r => r.s.origin === "ai_demo").length; }, count: () => replay.count() };
+    get phase() { return replay.phase; }, get size() { return rows.length; }, count: () => replay.count() };
 }
 
-return { mount, inspect, byline, hostOf, stepAt, Replay, RESULT, STEPS, DEMO };
+return { mount, inspect, shuffle, byline, hostOf, stepAt, Replay, RESULT, STEPS, DEMO };
 })();
 if (typeof module !== "undefined") module.exports = NewsFeed;

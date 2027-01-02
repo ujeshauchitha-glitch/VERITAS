@@ -334,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "This picture is too big. Use one under 40 MB."})
         try:
             raw = self.rfile.read(int(n))
-            return self._send(200, STATE["voice"].scan(raw) if voice else STATE["scanner"].scan(raw, kind == "frame"))
+            return self._send(200, STATE["voice"].scan(raw) if voice else STATE["scanner"].scan(raw, kind == "frame", kind == "scan"))
         except CannotScan as e:
             return self._send(422, {"error": str(e)})
 
